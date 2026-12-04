@@ -1178,6 +1178,17 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
     });
   });
   action.addEventListener('change', render);
+  const endorsementStatusControl = form.querySelector('select[name="endorsement_status"]');
+  if (endorsementStatusControl) {
+    endorsementStatusControl.addEventListener('change', function () {
+      const reviewStatus = document.getElementById('endorsement-review-status');
+      if (reviewStatus) {
+        reviewStatus.textContent = endorsementStatusControl.selectedOptions[0]
+          ? endorsementStatusControl.selectedOptions[0].textContent
+          : 'Open';
+      }
+    });
+  }
   const policySelect = form.querySelector('select[name="policy_id"]');
   if (policySelect) {
     policySelect.addEventListener('change', function () {
