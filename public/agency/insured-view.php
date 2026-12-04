@@ -4,6 +4,7 @@ require dirname(__DIR__, 2) . '/app/bootstrap.php';
 
 use AcePortal\Auth;
 use AcePortal\CoverageSelection;
+use AcePortal\Crud;
 
 $u = Auth::requireRoles(['admin', 'staff']);
 $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
@@ -13,6 +14,41 @@ $q = db()->prepare('SELECT * FROM insureds WHERE id = :id LIMIT 1');
 $q->execute(['id' => (int)$id]);
 $customer = $q->fetch();
 if (!$customer) { http_response_code(404); exit('Insured customer not found.'); }
+
+$actionError = null;
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    verifyCsrf();
+    $postAction = (string)($_POST['action'] ?? '');
+    $recordId = filter_var($_POST['record_id'] ?? null, FILTER_VALIDATE_INT);
+    $entity = match ($postAction) {
+        'delete_vehicle' => 'vehicles',
+        'delete_driver' => 'drivers',
+        default => ''
+    };
+    try {
+        if ($entity === '' || !$recordId || $recordId < 1) {
+            throw new InvalidArgumentException('Invalid record or action.');
+        }
+        $recordQuery = db()->prepare("SELECT id FROM {$entity} WHERE id = :id AND insured_id = :insured_id LIMIT 1");
+        $recordQuery->execute(['id' => (int)$recordId, 'insured_id' => (int)$id]);
+        if (!$recordQuery->fetch()) {
+            throw new InvalidArgumentException('This record does not belong to the selected insured customer.');
+        }
+        Crud::delete($entity, (int)$recordId);
+        flash('success', ucfirst($entity === 'vehicles' ? 'Vehicle' : 'Driver') . ' deleted successfully.');
+        redirect('/agency/insured-view.php?id=' . (int)$id);
+    } catch (Throwable $exception) {
+        if ($exception instanceof PDOException && (int)($exception->errorInfo[1] ?? 0) === 1451) {
+            $actionError = 'This ' . ($entity === 'vehicles' ? 'vehicle' : 'driver') . ' is linked to one or more policies and cannot be permanently deleted. Remove its policy association first.';
+        } elseif ($exception instanceof InvalidArgumentException) {
+            $actionError = $exception->getMessage();
+        } else {
+            error_log('Insured detail record delete failed: ' . $exception->getMessage());
+            $actionError = 'The record could not be deleted. Please try again or contact the administrator.';
+        }
+    }
+}
+$flash = getFlash();
 
 $q = db()->prepare('SELECT * FROM vehicles WHERE insured_id = :insured_id ORDER BY status DESC, id DESC');
 $q->execute(['insured_id' => (int)$id]); $vehicles = $q->fetchAll();
@@ -67,6 +103,8 @@ $renderTree = function ($data) use (&$renderTree, $label, $display): string {
 <?php if($u['role']==='admin'):?><a href="<?=e(appUrl('/agency/own-company.php'))?>">Own Company</a><a href="<?=e(appUrl('/agency/staff.php'))?>">Staff Accounts</a><a href="<?=e(appUrl('/agency/audit-logs.php'))?>">Activity Logs</a><?php endif;?>
 </aside>
 <main class="main insured-detail-main">
+<?php if($flash):?><div class="alert <?=e((string)$flash['type'])?>"><?=e((string)$flash['message'])?></div><?php endif;?>
+<?php if($actionError):?><div class="alert error"><?=e($actionError)?></div><?php endif;?>
 <div class="page-title"><div><h1>Insured Customer Details</h1><p class="muted">Complete customer profile and all associated records.</p></div><div class="insured-detail-page-actions"><a class="btn light" href="<?=e(appUrl('/agency/crud.php?entity=insureds'))?>">← Back to Customers</a><a class="btn primary" href="<?=e(appUrl('/agency/crud.php?entity=insureds&action=edit&id='.(int)$id))?>">Edit Customer</a></div></div>
 <section class="panel insured-detail-hero"><div><span class="insured-detail-eyebrow">INSURED PROFILE · #<?=(int)$customer['id']?></span><h2><?=e((string)$customer['legal_name'])?></h2><p><?=e((string)($customer['dba_name'] ?: 'No DBA name'))?> <span>·</span> DOT <?=e((string)$customer['dot_number'])?></p></div><span class="insured-detail-status status-pill <?=$customer['status']==='active'?'is-active':'is-inactive'?>"><?=e(ucfirst((string)$customer['status']))?></span></section>
 <div class="insured-detail-stats">
@@ -82,17 +120,17 @@ $renderTree = function ($data) use (&$renderTree, $label, $display): string {
 <?php endforeach;?>
 </div></section>
 <section class="panel insured-detail-section">
-<div class="insured-detail-section-heading"><div><span class="insured-detail-eyebrow">FLEET</span><h2>Vehicles</h2></div><span class="count-pill"><?=count($vehicles)?> total</span></div>
-<?php if($vehicles):?><div class="table-wrap insured-detail-table-wrap"><table class="insured-detail-table"><thead><tr><th>VIN</th><th>Unit</th><th>Vehicle</th><th>Type</th><th>Year</th><th>Value</th><th>Coverages</th><th>Status</th></tr></thead><tbody>
+<div class="insured-detail-section-heading"><div><span class="insured-detail-eyebrow">FLEET</span><h2>Vehicles</h2></div><div class="insured-detail-section-actions"><span class="count-pill"><?=count($vehicles)?> total</span><a class="btn primary small-btn" href="<?=e(appUrl('/agency/crud.php?entity=vehicles&action=add&insured_id='.(int)$id))?>">+ Add Vehicle</a></div></div>
+<?php if($vehicles):?><div class="table-wrap insured-detail-table-wrap"><table class="insured-detail-table has-sticky-actions"><thead><tr><th>VIN</th><th>Unit</th><th>Vehicle</th><th>Type</th><th>Year</th><th>Value</th><th>Coverages</th><th>Status</th><th class="sticky-action-column">Actions</th></tr></thead><tbody>
 <?php foreach($vehicles as $vehicle):$vehicleCoverages=CoverageSelection::labels($vehicle['coverage_selections']??[]);?>
-<tr><td class="mono"><?=e((string)$vehicle['vin'])?></td><td><?=e((string)($vehicle['unit_number']?:'—'))?></td><td><strong><?=e(trim((string)($vehicle['make']??'').' '.(string)($vehicle['model']??'')) ?: '—')?></strong></td><td><?=e((string)($vehicle['vehicle_type']?:'—'))?></td><td><?=e((string)($vehicle['model_year']?:'—'))?></td><td><?=$money($vehicle['value_amount']??null)?></td><td><?php if($vehicleCoverages):?><div class="insured-detail-tags"><?php foreach($vehicleCoverages as $coverage):?><span><?=e($coverage)?></span><?php endforeach;?></div><?php else:?>—<?php endif;?></td><td><span class="status-pill <?=$vehicle['status']==='active'?'is-active':'is-inactive'?>"><?=e(ucfirst((string)$vehicle['status']))?></span></td></tr>
+<tr><td class="mono"><?=e((string)$vehicle['vin'])?></td><td><?=e((string)($vehicle['unit_number']?:'—'))?></td><td><strong><?=e(trim((string)($vehicle['make']??'').' '.(string)($vehicle['model']??'')) ?: '—')?></strong></td><td><?=e((string)($vehicle['vehicle_type']?:'—'))?></td><td><?=e((string)($vehicle['model_year']?:'—'))?></td><td><?=$money($vehicle['value_amount']??null)?></td><td><?php if($vehicleCoverages):?><div class="insured-detail-tags"><?php foreach($vehicleCoverages as $coverage):?><span><?=e($coverage)?></span><?php endforeach;?></div><?php else:?>—<?php endif;?></td><td><span class="status-pill <?=$vehicle['status']==='active'?'is-active':'is-inactive'?>"><?=e(ucfirst((string)$vehicle['status']))?></span></td><td class="sticky-action-column"><div class="insured-detail-row-actions"><a class="btn light small-btn" href="<?=e(appUrl('/agency/crud.php?entity=vehicles&action=edit&id='.(int)$vehicle['id']))?>">Edit</a><form method="post" onsubmit="return confirm('Permanently delete this vehicle?')"><input type="hidden" name="_csrf" value="<?=e(csrfToken())?>"><input type="hidden" name="action" value="delete_vehicle"><input type="hidden" name="record_id" value="<?=(int)$vehicle['id']?>"><button class="btn light small-btn insured-detail-delete" type="submit">Delete</button></form></div></td></tr>
 <?php endforeach;?></tbody></table></div><?php else:?><p class="insured-detail-empty">No vehicles are registered for this customer.</p><?php endif;?>
 </section>
 <section class="panel insured-detail-section">
-<div class="insured-detail-section-heading"><div><span class="insured-detail-eyebrow">PEOPLE</span><h2>Drivers</h2></div><span class="count-pill"><?=count($drivers)?> total</span></div>
-<?php if($drivers):?><div class="table-wrap insured-detail-table-wrap"><table class="insured-detail-table"><thead><tr><th>Driver Name</th><th>License Number</th><th>License State</th><th>Date of Birth</th><th>Excluded</th><th>Coverages</th><th>Status</th></tr></thead><tbody>
+<div class="insured-detail-section-heading"><div><span class="insured-detail-eyebrow">PEOPLE</span><h2>Drivers</h2></div><div class="insured-detail-section-actions"><span class="count-pill"><?=count($drivers)?> total</span><a class="btn primary small-btn" href="<?=e(appUrl('/agency/crud.php?entity=drivers&action=add&insured_id='.(int)$id))?>">+ Add Driver</a></div></div>
+<?php if($drivers):?><div class="table-wrap insured-detail-table-wrap"><table class="insured-detail-table has-sticky-actions"><thead><tr><th>Driver Name</th><th>License Number</th><th>License State</th><th>Date of Birth</th><th>Excluded</th><th>Coverages</th><th>Status</th><th class="sticky-action-column">Actions</th></tr></thead><tbody>
 <?php foreach($drivers as $driver):$driverCoverages=CoverageSelection::labels($driver['coverage_selections']??[]);?>
-<tr><td><strong><?=e((string)$driver['full_name'])?></strong></td><td><?=e((string)($driver['license_number']?:'—'))?></td><td><?=e((string)($driver['license_state']?:'—'))?></td><td><?=e($date($driver['date_of_birth']??null))?></td><td><?=!empty($driver['is_excluded'])?'Yes':'No'?></td><td><?php if($driverCoverages):?><div class="insured-detail-tags"><?php foreach($driverCoverages as $coverage):?><span><?=e($coverage)?></span><?php endforeach;?></div><?php else:?>—<?php endif;?></td><td><span class="status-pill <?=$driver['status']==='active'?'is-active':'is-inactive'?>"><?=e(ucfirst((string)$driver['status']))?></span></td></tr>
+<tr><td><strong><?=e((string)$driver['full_name'])?></strong></td><td><?=e((string)($driver['license_number']?:'—'))?></td><td><?=e((string)($driver['license_state']?:'—'))?></td><td><?=e($date($driver['date_of_birth']??null))?></td><td><?=!empty($driver['is_excluded'])?'Yes':'No'?></td><td><?php if($driverCoverages):?><div class="insured-detail-tags"><?php foreach($driverCoverages as $coverage):?><span><?=e($coverage)?></span><?php endforeach;?></div><?php else:?>—<?php endif;?></td><td><span class="status-pill <?=$driver['status']==='active'?'is-active':'is-inactive'?>"><?=e(ucfirst((string)$driver['status']))?></span></td><td class="sticky-action-column"><div class="insured-detail-row-actions"><a class="btn light small-btn" href="<?=e(appUrl('/agency/crud.php?entity=drivers&action=edit&id='.(int)$driver['id']))?>">Edit</a><form method="post" onsubmit="return confirm('Permanently delete this driver?')"><input type="hidden" name="_csrf" value="<?=e(csrfToken())?>"><input type="hidden" name="action" value="delete_driver"><input type="hidden" name="record_id" value="<?=(int)$driver['id']?>"><button class="btn light small-btn insured-detail-delete" type="submit">Delete</button></form></div></td></tr>
 <?php endforeach;?></tbody></table></div><?php else:?><p class="insured-detail-empty">No drivers are registered for this customer.</p><?php endif;?>
 </section>
 <section class="insured-detail-section insured-detail-policies-section">

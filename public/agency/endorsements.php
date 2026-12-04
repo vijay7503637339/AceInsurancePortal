@@ -4,7 +4,6 @@ require dirname(__DIR__,2).'/app/bootstrap.php';
 
 use AcePortal\Auth;
 use AcePortal\Crud;
-use AcePortal\CoverageSelection;
 
 $u = Auth::requireRoles(['admin','staff']);
 $error = null;
@@ -74,7 +73,6 @@ $coverageTypes = [
 ];
 $addableCoverageKeys = ['commercial_general_liability','automobile_liability','physical_damage','motor_truck_cargo'];
 $addableCoverageTypes = array_intersect_key($coverageTypes, array_flip($addableCoverageKeys));
-$defaultEndorsementCoverageKeys = CoverageSelection::normalize($selectedPolicyCoverageData['insurance_types'] ?? []);
 
 function endorsementAmount($raw, string $label): string {
     $value = trim((string)$raw);
@@ -121,8 +119,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             if ($category === 'driver') {
                 if ($actionType === 'add') {
-                    $driverCoverageSelections = CoverageSelection::validate($_POST['driver_coverage_selections'] ?? []);
-                    $driverCoverageJson = json_encode($driverCoverageSelections, JSON_THROW_ON_ERROR);
                     $name = trim((string)($_POST['driver_full_name'] ?? ''));
                     $license = trim((string)($_POST['driver_license_number'] ?? ''));
                     $state = trim((string)($_POST['driver_license_state'] ?? ''));
@@ -144,19 +140,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     if ($existingDriver) {
                         $before = $existingDriver;
                         $subjectId = (int)$existingDriver['id'];
-                        $q = $pdo->prepare("UPDATE drivers SET full_name = :full_name, license_number = :license_number, license_state = :license_state, date_of_birth = :date_of_birth, is_excluded = :is_excluded, coverage_selections = :coverage_selections, status = 'active' WHERE id = :id AND insured_id = :insured_id");
+                        $q = $pdo->prepare("UPDATE drivers SET full_name = :full_name, license_number = :license_number, license_state = :license_state, date_of_birth = :date_of_birth, is_excluded = :is_excluded, status = 'active' WHERE id = :id AND insured_id = :insured_id");
                         $q->execute([
                             'full_name' => $name,
                             'license_number' => $license,
                             'license_state' => $state !== '' ? $state : null,
                             'date_of_birth' => $dob,
                             'is_excluded' => (int)$excluded,
-                            'coverage_selections' => $driverCoverageJson,
                             'id' => $subjectId,
                             'insured_id' => $insuredId
                         ]);
                     } else {
-                        $q = $pdo->prepare("INSERT INTO drivers (insured_id, full_name, license_number, license_state, date_of_birth, is_excluded, coverage_selections, status, created_by) VALUES (:insured_id, :full_name, :license_number, :license_state, :date_of_birth, :is_excluded, :coverage_selections, 'active', :created_by)");
+                        $q = $pdo->prepare("INSERT INTO drivers (insured_id, full_name, license_number, license_state, date_of_birth, is_excluded, status, created_by) VALUES (:insured_id, :full_name, :license_number, :license_state, :date_of_birth, :is_excluded, 'active', :created_by)");
                         $q->execute([
                             'insured_id' => $insuredId,
                             'full_name' => $name,
@@ -164,7 +159,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'license_state' => $state !== '' ? $state : null,
                             'date_of_birth' => $dob,
                             'is_excluded' => (int)$excluded,
-                            'coverage_selections' => $driverCoverageJson,
                             'created_by' => (int)$u['id']
                         ]);
                         $subjectId = (int)$pdo->lastInsertId();
@@ -198,8 +192,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
             } elseif ($category === 'vehicle') {
                 if ($actionType === 'add') {
-                    $vehicleCoverageSelections = CoverageSelection::validate($_POST['vehicle_coverage_selections'] ?? []);
-                    $vehicleCoverageJson = json_encode($vehicleCoverageSelections, JSON_THROW_ON_ERROR);
                     $vin = strtoupper(trim((string)($_POST['vehicle_vin'] ?? '')));
                     $unit = trim((string)($_POST['vehicle_unit_number'] ?? ''));
                     $vehicleType = trim((string)($_POST['vehicle_type'] ?? ''));
@@ -223,7 +215,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         }
                         $before = $existingVehicle;
                         $subjectId = (int)$existingVehicle['id'];
-                        $q = $pdo->prepare("UPDATE vehicles SET unit_number = :unit_number, vehicle_type = :vehicle_type, make = :make, model = :model, model_year = :model_year, value_amount = :value_amount, coverage_selections = :coverage_selections, status = 'active' WHERE id = :id AND insured_id = :insured_id");
+                        $q = $pdo->prepare("UPDATE vehicles SET unit_number = :unit_number, vehicle_type = :vehicle_type, make = :make, model = :model, model_year = :model_year, value_amount = :value_amount, status = 'active' WHERE id = :id AND insured_id = :insured_id");
                         $q->execute([
                             'unit_number' => $unit !== '' ? $unit : null,
                             'vehicle_type' => $vehicleType !== '' ? $vehicleType : null,
@@ -231,12 +223,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'model' => $model !== '' ? $model : null,
                             'model_year' => $year !== '' ? (int)$year : null,
                             'value_amount' => $value,
-                            'coverage_selections' => $vehicleCoverageJson,
                             'id' => $subjectId,
                             'insured_id' => $insuredId
                         ]);
                     } else {
-                        $q = $pdo->prepare("INSERT INTO vehicles (insured_id, vin, unit_number, vehicle_type, make, model, model_year, value_amount, coverage_selections, status, created_by) VALUES (:insured_id, :vin, :unit_number, :vehicle_type, :make, :model, :model_year, :value_amount, :coverage_selections, 'active', :created_by)");
+                        $q = $pdo->prepare("INSERT INTO vehicles (insured_id, vin, unit_number, vehicle_type, make, model, model_year, value_amount, status, created_by) VALUES (:insured_id, :vin, :unit_number, :vehicle_type, :make, :model, :model_year, :value_amount, 'active', :created_by)");
                         $q->execute([
                             'insured_id' => $insuredId,
                             'vin' => $vin,
@@ -246,7 +237,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                             'model' => $model !== '' ? $model : null,
                             'model_year' => $year !== '' ? (int)$year : null,
                             'value_amount' => $value,
-                            'coverage_selections' => $vehicleCoverageJson,
                             'created_by' => (int)$u['id']
                         ]);
                         $subjectId = (int)$pdo->lastInsertId();
@@ -623,8 +613,6 @@ $formatAmount = static function($v): string {
 $categoryLabels = ['driver'=>'Driver','vehicle'=>'Vehicle','policy'=>'Policy'];
 $selectedCategory = (string)($form['category'] ?? 'driver');
 $selectedAction = (string)($form['action_type'] ?? '');
-$driverCoverageSelectedKeys = CoverageSelection::normalize(array_key_exists('driver_coverage_selections_present', $form) ? ($form['driver_coverage_selections'] ?? []) : $defaultEndorsementCoverageKeys);
-$vehicleCoverageSelectedKeys = CoverageSelection::normalize(array_key_exists('vehicle_coverage_selections_present', $form) ? ($form['vehicle_coverage_selections'] ?? []) : $defaultEndorsementCoverageKeys);
 $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
 ?>
 <!doctype html>
@@ -735,16 +723,6 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
             </label>
             <label>Date of Birth<input type="date" name="driver_date_of_birth" value="<?=e((string)($form['driver_date_of_birth']??''))?>"></label>
             <label>Excluded<select name="driver_is_excluded"><option value="0" <?=((string)($form['driver_is_excluded']??'0')==='0')?'selected':''?>>No</option><option value="1" <?=((string)($form['driver_is_excluded']??'')==='1')?'selected':''?>>Yes</option></select></label>
-
-            <input type="hidden" name="driver_coverage_selections_present" value="1">
-            <div class="coverage-selection-manager endorsement-coverage-manager">
-              <div class="coverage-selection-heading"><div><h3>Insurance Coverages</h3><p>Select all coverages that apply to this driver. You can choose more than one.</p></div><span class="count-pill"><?=count($driverCoverageSelectedKeys)?> selected</span></div>
-              <div class="coverage-selection-options">
-                <?php foreach(CoverageSelection::LABELS as $coverageKey=>$coverageLabel):?>
-                  <label class="coverage-selection-option"><input type="checkbox" name="driver_coverage_selections[]" value="<?=e($coverageKey)?>" <?=in_array($coverageKey,$driverCoverageSelectedKeys,true)?'checked':''?>><span><?=e($coverageLabel)?></span></label>
-                <?php endforeach;?>
-              </div>
-            </div>
           </div>
 
           <div class="endorsement-fields" data-category="driver" data-action="remove" hidden>
@@ -766,16 +744,6 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
             <label>Model<input name="vehicle_model" maxlength="80" value="<?=e((string)($form['vehicle_model']??''))?>"></label>
             <label>Model Year<input type="number" name="vehicle_model_year" min="1900" max="2100" value="<?=e((string)($form['vehicle_model_year']??''))?>"></label>
             <label>Vehicle Value ($)<input type="text" inputmode="decimal" data-amount-format name="vehicle_value_amount" value="<?=e((string)($form['vehicle_value_amount']??''))?>"></label>
-
-            <input type="hidden" name="vehicle_coverage_selections_present" value="1">
-            <div class="coverage-selection-manager endorsement-coverage-manager">
-              <div class="coverage-selection-heading"><div><h3>Insurance Coverages</h3><p>Select all coverages that apply to this vehicle. You can choose more than one.</p></div><span class="count-pill"><?=count($vehicleCoverageSelectedKeys)?> selected</span></div>
-              <div class="coverage-selection-options">
-                <?php foreach(CoverageSelection::LABELS as $coverageKey=>$coverageLabel):?>
-                  <label class="coverage-selection-option"><input type="checkbox" name="vehicle_coverage_selections[]" value="<?=e($coverageKey)?>" <?=in_array($coverageKey,$vehicleCoverageSelectedKeys,true)?'checked':''?>><span><?=e($coverageLabel)?></span></label>
-                <?php endforeach;?>
-              </div>
-            </div>
           </div>
 
           <div class="endorsement-fields" data-category="vehicle" data-action="remove" hidden>

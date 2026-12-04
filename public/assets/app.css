@@ -1667,3 +1667,18 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
 .insured-detail-related-list li span{color:#7788a0;text-align:right}
 @media(max-width:1050px){.insured-detail-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.insured-detail-policy-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:700px){.insured-detail-main{padding:12px}.insured-detail-page-actions{width:100%}.insured-detail-page-actions .btn{flex:1}.insured-detail-hero{align-items:flex-start;flex-direction:column;padding:19px}.insured-detail-stats{gap:8px}.insured-detail-stat{padding:12px}.insured-detail-stat strong{font-size:22px}.insured-detail-section{padding:14px}.insured-detail-info-grid,.insured-detail-policy-grid,.insured-detail-tree,.insured-detail-related-grid{grid-template-columns:1fr}.insured-detail-policy-card{padding:15px}.insured-detail-policy-header{align-items:flex-start;flex-direction:column}.insured-detail-policy-actions{width:100%;justify-content:flex-start}}
+
+
+/* Actions and quick-add controls on the insured customer profile tables. */
+.insured-detail-section-actions{display:flex;align-items:center;justify-content:flex-end;gap:9px;flex-wrap:wrap}
+.insured-detail-row-actions{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.insured-detail-row-actions form{margin:0;flex:0 0 auto}
+.insured-detail-delete{border-color:#f1c9c5!important;color:#9a2a24!important}
+.insured-detail-table.has-sticky-actions{border-collapse:separate;border-spacing:0}
+.insured-detail-table .sticky-action-column{position:sticky;right:0;z-index:3;min-width:158px;background:#fff;box-shadow:-9px 0 14px rgba(22,43,74,.08);border-left:1px solid #e1e9f3;background-clip:padding-box}
+.insured-detail-table thead .sticky-action-column{z-index:5;background:#f3f7fd}
+.insured-detail-table tbody tr:hover .sticky-action-column{background:#fafcff}
+@media(max-width:700px){
+ .insured-detail-section-actions{width:100%;justify-content:space-between}
+ .insured-detail-section-actions .btn{flex:0 0 auto}
+}
