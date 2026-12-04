@@ -1844,3 +1844,22 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
  .insured-detail-tree-group{padding:11px}
  .insured-detail-tree-item{grid-template-columns:minmax(0,1fr) minmax(90px,auto);gap:10px;padding:8px 0}
 }
+
+
+/* Endorsement list-first landing page and staff filter. */
+.endorsement-hero-actions{display:flex;align-items:center;justify-content:flex-end;gap:12px;flex-wrap:wrap}
+.endorsement-hero-actions>.btn{min-height:44px;white-space:nowrap}
+.endorsement-list-toolbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 16px;padding:13px 14px;border:1px solid #e3ebf5;border-radius:10px;background:#f8faff}
+.endorsement-filter-form{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap;width:100%}
+.endorsement-filter-form label{display:flex;min-width:250px;flex-direction:column;gap:6px;color:#344761;font-size:11px;font-weight:800}
+.endorsement-filter-form select{width:100%;min-width:250px;min-height:39px;padding:8px 11px;border:1px solid #ccd9e9;border-radius:8px;background:#fff;color:#203653;font:inherit;font-size:12px;outline:none}
+.endorsement-filter-form select:focus{border-color:#7592ba;box-shadow:0 0 0 3px rgba(29,46,79,.1)}
+.endorsement-filter-form .btn{min-height:39px;padding:8px 13px}
+@media(max-width:680px){
+ .endorsement-hero-actions{width:100%;justify-content:flex-start}
+ .endorsement-hero-actions>.btn{width:100%}
+ .endorsement-list-toolbar{padding:11px}
+ .endorsement-filter-form{align-items:stretch;flex-direction:column}
+ .endorsement-filter-form label,.endorsement-filter-form select{width:100%;min-width:0}
+ .endorsement-filter-form .btn{width:100%}
+}

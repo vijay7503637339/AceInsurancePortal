@@ -10,6 +10,8 @@ $u = Auth::requireRoles(['admin','staff']);
 $error = null;
 $flash = getFlash();
 $form = $_POST ?: [];
+$pageMode = strtolower(trim((string)($_GET['mode'] ?? 'list')));
+if (!in_array($pageMode, ['list','create'], true)) $pageMode = 'list';
 $insuredIdRaw = filter_var($_GET['insured_id'] ?? $form['insured_id'] ?? null, FILTER_VALIDATE_INT);
 $insuredId = ($insuredIdRaw && $insuredIdRaw > 0) ? (int)$insuredIdRaw : 0;
 
@@ -601,22 +603,48 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'id'=>$endorsementId
             ]);
         flash('success','Endorsement '.$number.' processed. Email status: '.str_replace('_',' ',$emailStatus).($emailError ? ' — '.$emailError : ''));
-        redirect('/agency/endorsements.php?insured_id='.$insuredId.'&policy_id='.(int)$policyId);
+        redirect('/agency/endorsements.php');
     } catch (Throwable $exception) {
         error_log('Endorsement processing failed: '.$exception->getMessage());
         $error = $exception->getMessage();
     }
 }
 
-$listQuery = db()->query(
-    'SELECT e.*, i.legal_name, i.dot_number, p.policy_number, u.full_name AS actor_name
-     FROM endorsements e
-     INNER JOIN insureds i ON i.id=e.insured_id
-     LEFT JOIN policies p ON p.id=e.policy_id
-     LEFT JOIN users u ON u.id=e.actor_user_id
-     ORDER BY e.id DESC LIMIT 100'
-);
-$endorsementRows = $listQuery->fetchAll();
+$endorsementRows = [];
+$staffOptions = [];
+$staffFilterRaw = filter_var($_GET['staff_id'] ?? 0, FILTER_VALIDATE_INT);
+$staffFilter = ($staffFilterRaw !== false && $staffFilterRaw !== null && $staffFilterRaw > 0) ? (int)$staffFilterRaw : 0;
+
+if ($pageMode === 'list') {
+    // Keep inactive accounts available so past endorsements remain filterable.
+    $staffOptions = db()->query(
+        "SELECT id, full_name, role
+         FROM users
+         WHERE role IN ('admin','staff')
+         ORDER BY CASE WHEN role = 'admin' THEN 0 ELSE 1 END, full_name"
+    )->fetchAll();
+
+    $staffOptionIds = array_map(static fn(array $staff): int => (int)$staff['id'], $staffOptions);
+    if ($staffFilter > 0 && !in_array($staffFilter, $staffOptionIds, true)) {
+        $staffFilter = 0;
+    }
+
+    $listSql = 'SELECT e.*, i.legal_name, i.dot_number, p.policy_number, u.full_name AS actor_name
+                FROM endorsements e
+                INNER JOIN insureds i ON i.id=e.insured_id
+                LEFT JOIN policies p ON p.id=e.policy_id
+                LEFT JOIN users u ON u.id=e.actor_user_id';
+    $listParams = [];
+    if ($staffFilter > 0) {
+        $listSql .= ' WHERE e.actor_user_id = :actor_id';
+        $listParams['actor_id'] = $staffFilter;
+    }
+    $listSql .= ' ORDER BY e.id DESC';
+
+    $listQuery = db()->prepare($listSql);
+    $listQuery->execute($listParams);
+    $endorsementRows = $listQuery->fetchAll();
+}
 $formatAmount = static function($v): string {
     return $v === null || $v === '' || !is_numeric($v) ? '—' : '$'.number_format((float)$v,2,'.',',');
 };
@@ -633,7 +661,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Endorsement Management</title>
-<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-3'))?>">
+<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-6'))?>">
 <script src="<?=e(appUrl('/assets/amount-format.js'))?>" defer></script>
 <script src="<?=e(appUrl('/assets/us-date-format.js'))?>" defer></script>
 </head>
@@ -659,15 +687,28 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
   </aside>
   <main class="main endorsement-main">
     <section class="endorsement-hero">
-      <div><span class="endorsement-eyebrow">POLICY CHANGE WORKSPACE</span><h1>Endorsement Management</h1><p>Process mid-term changes, retain a full history and notify the insured customer.</p></div>
-      <div class="endorsement-hero-stat"><strong><?=number_format(count($endorsementRows))?></strong><span>Recent endorsements</span></div>
+      <div>
+        <span class="endorsement-eyebrow">POLICY CHANGE WORKSPACE</span>
+        <h1><?=$pageMode === 'create' ? 'Create Endorsement' : 'Endorsement Management'?></h1>
+        <p><?=$pageMode === 'create' ? 'Select a customer and policy, then enter the requested mid-term change.' : 'Review all processed endorsements and filter the list by the Admin or Staff member.'?></p>
+      </div>
+      <div class="endorsement-hero-actions">
+        <?php if($pageMode === 'list'):?>
+          <div class="endorsement-hero-stat"><strong><?=number_format(count($endorsementRows))?></strong><span>Endorsements shown</span></div>
+          <a class="btn primary" href="<?=e(appUrl('/agency/endorsements.php?mode=create'))?>">+ Create Endorsement</a>
+        <?php else:?>
+          <a class="btn light" href="<?=e(appUrl('/agency/endorsements.php'))?>">← Back to Endorsements</a>
+        <?php endif;?>
+      </div>
     </section>
     <?php if($flash):?><div class="alert success"><?=e((string)$flash['message'])?></div><?php endif;?>
     <?php if($error):?><div class="alert error"><?=e($error)?></div><?php endif;?>
 
+    <?php if($pageMode === 'create'):?>
     <section class="panel endorsement-customer-panel">
       <div class="endorsement-section-heading"><div><span class="endorsement-step">STEP 1</span><h2>Select Customer</h2><p>Choose the insured customer requesting a mid-term change.</p></div></div>
       <form method="get" action="<?=e(appUrl('/agency/endorsements.php'))?>" class="endorsement-customer-form">
+        <input type="hidden" name="mode" value="create">
         <label>Customer
           <select name="insured_id" required>
             <option value="">Select a customer...</option>
@@ -983,10 +1024,26 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
       </form>
     <?php endif;?>
 
+    <?php else:?>
     <section class="panel endorsement-history-panel">
       <div class="endorsement-section-heading endorsement-history-heading">
-        <div><span class="endorsement-step">HISTORY</span><h2>Endorsement History</h2><p>Latest 100 changes across customers.</p></div>
+        <div><span class="endorsement-step">HISTORY</span><h2>Endorsement List</h2><p>All recorded endorsements across customers. Filter by the Admin or Staff member who processed them.</p></div>
         <span class="endorsement-history-count"><?=number_format(count($endorsementRows))?> records</span>
+      </div>
+      <div class="endorsement-list-toolbar">
+        <form method="get" action="<?=e(appUrl('/agency/endorsements.php'))?>" class="endorsement-filter-form">
+          <input type="hidden" name="mode" value="list">
+          <label>Processed By
+            <select name="staff_id">
+              <option value="0" <?=$staffFilter===0?'selected':''?>>All</option>
+              <?php foreach($staffOptions as $staffOption):?>
+                <option value="<?=(int)$staffOption['id']?>" <?=$staffFilter===(int)$staffOption['id']?'selected':''?>><?=e($staffOption['full_name'].' · '.ucfirst((string)$staffOption['role']))?></option>
+              <?php endforeach;?>
+            </select>
+          </label>
+          <button class="btn light" type="submit">Apply Filter</button>
+          <?php if($staffFilter>0):?><a class="btn light" href="<?=e(appUrl('/agency/endorsements.php'))?>">Clear</a><?php endif;?>
+        </form>
       </div>
       <div class="table-wrap">
         <table class="endorsement-table">
@@ -1005,11 +1062,12 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
               <td><details class="endorsement-details"><summary>View</summary><pre><?=e(json_encode($decoded,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)?:'{}')?></pre><?php if(!empty($row['email_error'])):?><p class="endorsement-email-error"><?=e($row['email_error'])?></p><?php endif;?></details></td>
             </tr>
           <?php endforeach;?>
-          <?php if(!$endorsementRows):?><tr><td colspan="8" class="muted endorsement-empty">No endorsements have been processed yet.</td></tr><?php endif;?>
+          <?php if(!$endorsementRows):?><tr><td colspan="8" class="muted endorsement-empty"><?=$staffFilter>0?'No endorsements were processed by the selected staff member.':'No endorsements have been processed yet.'?></td></tr><?php endif;?>
           </tbody>
         </table>
       </div>
     </section>
+    <?php endif;?>
   </main>
 </div>
 <script>
