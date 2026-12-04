@@ -115,7 +115,7 @@ $renderChips = static function(array $items) use ($labelFor): string {
     }
     return $html.'</div>';
 };
-$renderStructured = function(array $data) use (&$renderStructured, $labelFor, $formatValue, $parseJsonArray): string {
+$renderStructured = function(array $data) use (&$renderStructured, $labelFor, $formatValue, $parseJsonArray, $renderChips): string {
     if (!$data) return '<p class="ev-muted">No additional details recorded.</p>';
     if (array_is_list($data)) return $renderChips($data);
 
