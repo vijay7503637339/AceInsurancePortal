@@ -12,12 +12,12 @@ PHP 8.1+ and MySQL foundation for an insurance portal with separate Customer Log
 
 ## Install on cPanel
 1. Set PHP to 8.1+ with PDO MySQL enabled.
-2. Run `composer install --no-dev --optimize-autoloader` (FPDF and FPDI are required for certificate generation).
+2. Run `composer install --no-dev --optimize-autoloader` (FPDF, FPDI and PHPMailer are required; PHPMailer sends certificate emails through authenticated SMTP).
 3. Create database/user in cPanel and import `database/schema.sql` using phpMyAdmin.
-4. Copy `config/database.example.php` to `config/database.php` and enter credentials. Copy `config/mail.example.php` to `config/mail.php` and configure a real sender address.
+4. Copy `config/database.example.php` to `config/database.php` and enter credentials. Copy `config/mail.example.php` to `config/mail.php`. For Google Workspace, configure the mailbox SMTP username and a dedicated Google App Password in this server-only file; never commit `config/mail.php`.
 5. Preferred: serve `public/` as the document root and keep `app/`, `config/`, `database/`, `storage/` and `vendor/` outside public HTTP access. For a cPanel subfolder deployment at `public_html/ace`, the root `.htaccess` supports `/ace/login.php` routes and denies direct web access to private project directories; this requires Apache `mod_rewrite` and `AllowOverride`.
 6. Create the initial admin using CLI only: `php scripts/create_admin.php \"Portal Admin\" admin@example.com \"A-STRONG-PASSWORD\"`.
-7. Configure/verify outbound email in `config/mail.php`. Certificate attachments use PHP `mail()`; production SMTP with SPF/DKIM is recommended and should be verified before live use.
+7. Configure/verify outbound email in `config/mail.php`. Certificate attachments use PHPMailer over authenticated SMTP. For Google Workspace, use `smtp.gmail.com`, port `587`, `tls` (STARTTLS), and the full mailbox address plus its Google App Password. The configured From address must match the authenticated mailbox. Verify delivery with a test recipient before production. Google may require 2-Step Verification and may restrict App Password availability by account policy.
 8. Visit `/login.php`. Both admin and staff use Agency Login; customers use Customer Login.
 
 ## Important scope notes

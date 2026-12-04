@@ -8,7 +8,8 @@
     "ext-json": "*",
     "setasign/fpdf": "^1.8.6",
     "setasign/fpdi": "^2.6",
-    "ext-iconv": "*"
+    "ext-iconv": "*",
+    "phpmailer/phpmailer": "^7.0"
   },
   "autoload": {
     "psr-4": {

@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 define('APP_ROOT', dirname(__DIR__));
+$composerAutoload = APP_ROOT . '/vendor/autoload.php';
+if (is_file($composerAutoload)) require_once $composerAutoload;
 spl_autoload_register(static function(string $class):void{$prefix='AcePortal\\';if(strncmp($class,$prefix,strlen($prefix))!==0)return;$path=APP_ROOT.'/app/'.str_replace('\\','/',substr($class,strlen($prefix))).'.php';if(is_file($path))require $path;});
 if(session_status()!==PHP_SESSION_ACTIVE){$secure=(!empty($_SERVER['HTTPS'])&&$_SERVER['HTTPS']!=='off');session_set_cookie_params(['httponly'=>true,'secure'=>$secure,'samesite'=>'Lax','path'=>'/']);session_start();}
 date_default_timezone_set('UTC');

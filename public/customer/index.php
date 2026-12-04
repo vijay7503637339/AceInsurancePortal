@@ -225,9 +225,25 @@ function sendCertificateMail(array $to, array $cc, string $policyNumber, string 
 {
     if (!$to) throw new \RuntimeException('Enter at least one broker email address before sending the certificate.');
     $mailConfig = configFile('mail');
-    $from = trim((string)($mailConfig['from_email'] ?? ''));
-    if (!filter_var($from, FILTER_VALIDATE_EMAIL)) {
-        throw new \RuntimeException('Configure a valid sender email in config/mail.php before sending certificates.');
+    $smtpHost = trim((string)($mailConfig['smtp_host'] ?? 'smtp.gmail.com'));
+    $smtpUsername = trim((string)($mailConfig['smtp_username'] ?? ''));
+    $smtpPassword = preg_replace('/\\s+/', '', (string)($mailConfig['smtp_password'] ?? '')) ?? '';
+    $smtpPort = (int)($mailConfig['smtp_port'] ?? 587);
+    $smtpEncryption = strtolower(trim((string)($mailConfig['smtp_encryption'] ?? 'tls')));
+    $from = trim((string)($mailConfig['from_email'] ?? $smtpUsername));
+    $fromName = trim((string)($mailConfig['from_name'] ?? 'ACE Insurance'));
+
+    if ($smtpHost === '' || !filter_var($smtpUsername, FILTER_VALIDATE_EMAIL) || $smtpPassword === '') {
+        throw new \\RuntimeException('Configure the Google Workspace SMTP host, mailbox username and App Password in config/mail.php before sending certificates.');
+    }
+    if (!filter_var($from, FILTER_VALIDATE_EMAIL) || strcasecmp($from, $smtpUsername) !== 0) {
+        throw new \\RuntimeException('The certificate sender address in config/mail.php must match the authenticated SMTP mailbox.');
+    }
+    if ($smtpPort < 1 || $smtpPort > 65535 || !in_array($smtpEncryption, ['tls', 'ssl'], true)) {
+        throw new \\RuntimeException('Use valid SMTP settings in config/mail.php (587/TLS or 465/SSL for Google Workspace).');
+    }
+    if (!class_exists(\\PHPMailer\\PHPMailer\\PHPMailer::class)) {
+        throw new \\RuntimeException('The email library is not installed. Run composer install on the hosting server.');
     }
     $contactName = trim((string)($companySettings['contact_person'] ?? ''));
     $contactPhone = trim((string)($companySettings['phone_number'] ?? ''));
@@ -246,13 +262,9 @@ function sendCertificateMail(array $to, array $cc, string $policyNumber, string 
 
     // ACE Insurance is always copied; any additional CC addresses entered by the customer are retained.
     $cc = array_values(array_unique(array_merge($cc, ['info@AceInsure.com'])));
-    $fromName = 'ACE Insurance';
-    $boundary = '=_AcePortal_' . bin2hex(random_bytes(16));
-    $alternativeBoundary = '=_AcePortalAlt_' . bin2hex(random_bytes(16));
     $safePolicy = preg_replace('/[^A-Za-z0-9_-]+/', '-', $policyNumber) ?: 'policy';
     $filename = 'certificate-' . trim($safePolicy, '-') . '.pdf';
     $subject = 'Certificate of Insurance - ' . trim(str_replace(["\r", "\n"], '', $insuredName));
-    $encodedSubject = '=?UTF-8?B?' . base64_encode($subject) . '?=';
     $escapeHtml = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
     $vinList = [];
     foreach ($vehicles as $vehicle) {
@@ -292,29 +304,44 @@ function sendCertificateMail(array $to, array $cc, string $policyNumber, string 
         . '<tr><td style="padding:15px 30px;background:#f8fafd;border-top:1px solid #e8edf4;color:#8794a7;font-size:10px;line-height:1.6;">This email was sent by ACE Insurance. The Certificate of Insurance is attached as a PDF.</td></tr>'
         . '</table></body></html>';
 
-    $headers = [
-        'From: ' . $fromName . ' <' . $from . '>',
-        'MIME-Version: 1.0',
-        'Content-Type: multipart/mixed; boundary="' . $boundary . '"',
-        'X-Mailer: PHP/' . PHP_VERSION,
-    ];
-    if ($cc) $headers[] = 'Cc: ' . implode(', ', $cc);
-    $body = '--' . $boundary . "\r\n";
-    $body .= 'Content-Type: multipart/alternative; boundary="' . $alternativeBoundary . '"' . "\r\n\r\n";
-    $body .= '--' . $alternativeBoundary . "\r\n";
-    $body .= "Content-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n";
-    $body .= $bodyText . "\r\n";
-    $body .= '--' . $alternativeBoundary . "\r\n";
-    $body .= "Content-Type: text/html; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n\r\n";
-    $body .= $html . "\r\n";
-    $body .= '--' . $alternativeBoundary . "--\r\n";
-    $body .= '--' . $boundary . "\r\n";
-    $body .= 'Content-Type: application/pdf; name="' . $filename . '"' . "\r\n";
-    $body .= "Content-Transfer-Encoding: base64\r\n";
-    $body .= 'Content-Disposition: attachment; filename="' . $filename . '"' . "\r\n\r\n";
-    $body .= chunk_split(base64_encode($pdf)) . "\r\n";
-    $body .= '--' . $boundary . "--\r\n";
-    return mail(implode(', ', $to), $encodedSubject, $body, implode("\r\n", $headers));
+    $mailer = new \\PHPMailer\\PHPMailer\\PHPMailer(true);
+    try {
+        $mailer->isSMTP();
+        $mailer->Host = $smtpHost;
+        $mailer->SMTPAuth = true;
+        $mailer->Username = $smtpUsername;
+        $mailer->Password = $smtpPassword;
+        $mailer->SMTPSecure = $smtpEncryption === 'ssl'
+            ? \\PHPMailer\\PHPMailer\\PHPMailer::ENCRYPTION_SMTPS
+            : \\PHPMailer\\PHPMailer\\PHPMailer::ENCRYPTION_STARTTLS;
+        $mailer->Port = $smtpPort;
+        $mailer->Timeout = max(10, min(60, (int)($mailConfig['smtp_timeout'] ?? 20)));
+        $mailer->SMTPDebug = 0;
+        $mailer->CharSet = 'UTF-8';
+        $mailer->setFrom($from, $fromName !== '' ? $fromName : 'ACE Insurance');
+
+        foreach ($to as $address) {
+            $mailer->addAddress($address);
+        }
+        $toLookup = array_fill_keys(array_map('strtolower', $to), true);
+        foreach ($cc as $address) {
+            if (!isset($toLookup[strtolower($address)])) {
+                $mailer->addCC($address);
+            }
+        }
+
+        $mailer->addAttachment($attachmentPath, $filename, \\PHPMailer\\PHPMailer\\PHPMailer::ENCODING_BASE64, 'application/pdf');
+        $mailer->isHTML(true);
+        $mailer->Subject = $subject;
+        $mailer->Body = $html;
+        $mailer->AltBody = $bodyText;
+
+        return $mailer->send();
+    } catch (\\Throwable $exception) {
+        // Never log SMTP credentials. PHPMailer debug output is disabled.
+        error_log('Certificate SMTP delivery failed: ' . $exception->getMessage());
+        return false;
+    }
 }
 
 $q = db()->prepare('SELECT * FROM insureds WHERE id = :id LIMIT 1');
@@ -656,7 +683,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['certificate_action'])
                 $outputPath
             );
             if (!$mailSent) {
-                throw new \RuntimeException('The PDF was generated, but the hosting mail service could not send it. Check config/mail.php and cPanel email delivery.');
+                throw new \RuntimeException('The PDF was generated, but Google Workspace SMTP could not send the email. Check the SMTP settings and App Password in config/mail.php.');
             }
             audit('certificate_email_sent', 'policy', $currentPolicyId, 'Customer emailed certificate to broker for policy ' . (string)$selectedPolicy['policy_number']);
             $_SESSION['certificate_sent_modal'] = [
