@@ -93,7 +93,7 @@ $renderTree = function ($data) use (&$renderTree, $label, $display): string {
 ?>
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e((string)$customer['legal_name'])?> · Insured Details</title><link rel="stylesheet" href="<?=e(appUrl('/assets/app.css'))?>"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e((string)$customer['legal_name'])?> · Insured Details</title><link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-3'))?>"></head>
 <body class="insured-detail-page">
 <header class="topbar"><div><strong>ACE Insurance</strong><span>Agency Portal</span></div><div><?=e($u['full_name'])?> · <?=e($u['role'])?> <a class="btn light small-btn" href="<?=e(appUrl('/agency/change-password.php'))?>">Change Password</a><a class="btn light small-btn" href="<?=e(appUrl('/logout.php'))?>">Logout</a></div></header>
 <div class="layout">

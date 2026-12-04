@@ -633,7 +633,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Endorsement Management</title>
-<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css'))?>">
+<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-3'))?>">
 <script src="<?=e(appUrl('/assets/amount-format.js'))?>" defer></script>
 <script src="<?=e(appUrl('/assets/us-date-format.js'))?>" defer></script>
 </head>
