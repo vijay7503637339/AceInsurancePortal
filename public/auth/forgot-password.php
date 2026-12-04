@@ -239,8 +239,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $password = (string)($_POST['password'] ?? '');
             $confirmPassword = (string)($_POST['confirm_password'] ?? '');
-            if (mb_strlen($password) < 12 || !preg_match('/[A-Za-z]/', $password) || !preg_match('/[0-9]/', $password)) {
-                throw new RuntimeException('Use at least 12 characters, including at least one letter and one number.');
+            if (mb_strlen($password) < 6) {
+                throw new RuntimeException('Password must be at least 6 characters long.');
             }
             if (!hash_equals($password, $confirmPassword)) {
                 throw new RuntimeException('The passwords do not match.');
@@ -364,12 +364,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </form>
         <div class="auth-links center"><a href="<?=e(appUrl('/auth/forgot-password.php?restart=1'))?>">Start over</a></div>
       <?php else: ?>
-        <p class="auth-step-intro">Email verified. Set a strong new password with at least 12 characters, including a letter and a number.</p>
+        <p class="auth-step-intro">Email verified. Set a new password with at least 6 characters. Letters, numbers or a combination are allowed.</p>
         <form method="post" autocomplete="on">
           <input type="hidden" name="_csrf" value="<?=e(csrfToken())?>">
           <input type="hidden" name="action" value="reset_password">
-          <label>New Password<input type="password" name="password" minlength="12" required autocomplete="new-password"></label>
-          <label>Confirm New Password<input type="password" name="confirm_password" minlength="12" required autocomplete="new-password"></label>
+          <label>New Password<input type="password" name="password" minlength="6" required autocomplete="new-password"></label>
+          <label>Confirm New Password<input type="password" name="confirm_password" minlength="6" required autocomplete="new-password"></label>
           <button class="btn primary full" type="submit">Update Password</button>
         </form>
         <div class="auth-links center"><a href="<?=e(appUrl('/auth/forgot-password.php?restart=1'))?>">Start over</a></div>
