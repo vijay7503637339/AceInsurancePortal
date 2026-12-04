@@ -225,7 +225,7 @@ $staffRows = db()->query(
           <input type="hidden" name="action" value="create">
           <label>Full Name<input name="full_name" maxlength="160" required value="<?=e((string)($createValues['full_name']??''))?>"></label>
           <label>Email Address<input type="email" id="staff-create-email" name="staff_account_email" maxlength="254" required value="<?=e((string)($createValues['staff_account_email']??''))?>" autocomplete="off" placeholder="name@example.com"></label>
-          <label>Temporary Password<input type="password" id="staff-create-password" name="staff_temporary_password" minlength="6" maxlength="12" required value="" autocomplete="new-password" placeholder="6 to 12 characters"></label>
+          <label>Password<input type="password" id="staff-create-password" name="staff_temporary_password" minlength="6" maxlength="12" required value="" autocomplete="new-password" placeholder="6 to 12 characters"></label>
           <div class="form-actions"><button class="btn primary" type="submit">Create Staff</button></div>
         </form>
       </section>
