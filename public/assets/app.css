@@ -1597,3 +1597,73 @@
 .endorsement-coverage-subform h4{grid-column:1/-1;margin:0;padding-bottom:8px;border-bottom:1px solid #e9eef5;color:#2b4567;font-size:13px}
 .endorsement-current-value{color:#7d8ca1;font-size:10px;font-weight:600}
 @media(max-width:680px){.endorsement-coverage-subform{grid-template-columns:1fr;padding:12px}}
+
+
+/* Keep table actions visible while the user horizontally scrolls a long list. */
+.has-sticky-actions{border-collapse:separate;border-spacing:0}
+.sticky-action-column{position:sticky;right:0;z-index:3;min-width:142px;background:#fff;box-shadow:-9px 0 14px rgba(22,43,74,.08);border-left:1px solid #e1e9f3;background-clip:padding-box}
+thead .sticky-action-column,.has-sticky-actions thead .sticky-action-column{z-index:5;background:#f1f7fe}
+tbody tr:hover .sticky-action-column{background:#fafcff}
+.claims-table .sticky-action-column,.finance-table .sticky-action-column{min-width:164px}
+.sticky-action-column .crud-row-actions,.sticky-action-column .claim-row-actions,.sticky-action-column .finance-row-actions,.sticky-action-column.actions{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.sticky-action-column form{flex:0 0 auto;margin:0}
+
+/* Insured customer profile and policy detail view. */
+.insured-detail-main{max-width:1600px;margin:0 auto;min-width:0}
+.insured-detail-page-actions,.insured-detail-policy-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.insured-detail-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:25px 28px;border-left:4px solid var(--blue);background:linear-gradient(115deg,#f1f6ff 0%,#fff 68%)}
+.insured-detail-eyebrow{display:block;margin-bottom:6px;color:var(--blue);font-size:10px;font-weight:850;letter-spacing:.11em}
+.insured-detail-hero h2{margin:0;color:#1e3556;font-size:25px;letter-spacing:-.4px}
+.insured-detail-hero p{margin:7px 0 0;color:#6f8098;font-size:13px;font-weight:650}
+.insured-detail-hero p span{padding:0 5px}
+.insured-detail-status{min-width:72px}
+.insured-detail-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 20px}
+.insured-detail-stat{display:flex;flex-direction:column;gap:5px;padding:17px 19px;border:1px solid var(--border);border-radius:10px;background:#fff;box-shadow:0 2px 6px #29466a05}
+.insured-detail-stat span,.insured-detail-stat small{color:var(--muted);font-size:11px;font-weight:650}
+.insured-detail-stat strong{color:var(--blue);font-size:27px;line-height:1.15}
+.insured-detail-section{min-width:0;padding:20px}
+.insured-detail-section-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 0 16px}
+.insured-detail-section-heading h2{margin:0;color:#203653;font-size:18px}
+.insured-detail-section-heading h4{margin:0;color:#203653;font-size:13px}
+.insured-detail-section-heading .insured-detail-eyebrow{margin-bottom:4px}
+.insured-detail-info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px;border-top:1px solid #edf1f7}
+.insured-detail-info-item{display:flex;flex-direction:column;gap:6px;min-width:0;padding:13px 0;border-bottom:1px solid #edf1f7}
+.insured-detail-info-item span{color:#7889a1;font-size:10px;font-weight:750;text-transform:uppercase;letter-spacing:.035em}
+.insured-detail-info-item strong{color:#263b59;font-size:12px;font-weight:700;overflow-wrap:anywhere}
+.insured-detail-table-wrap{max-width:100%;overflow-x:auto;border:1px solid #e5edf7;border-radius:9px}
+.insured-detail-table{width:100%;min-width:900px;border-collapse:separate;border-spacing:0;white-space:normal;font-size:12px}
+.insured-detail-table th{padding:11px 12px;border-bottom:1px solid #dce7f4;background:#f3f7fd;color:#536783;font-size:10px;white-space:nowrap}
+.insured-detail-table td{padding:12px;border-bottom:1px solid #edf1f7;color:#344761;vertical-align:middle}
+.insured-detail-table tbody tr:last-child td{border-bottom:0}
+.insured-detail-table td strong{color:#233a5b}
+.insured-detail-table .mono{white-space:nowrap}
+.insured-detail-tags{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+.insured-detail-tags span{display:inline-flex;padding:4px 7px;border:1px solid #dbe7f7;border-radius:6px;background:#f1f6fd;color:#3e5d83;font-size:10px;font-weight:700;line-height:1.35}
+.insured-detail-empty{margin:0;padding:18px;border:1px dashed #d7e2f0;border-radius:8px;background:#fafcff;color:#7c8da4;font-size:12px;text-align:center}
+.insured-detail-policies-section{padding:0;border:0;background:transparent;box-shadow:none}
+.insured-detail-policies-section>.insured-detail-section-heading{padding:0 2px}
+.insured-detail-policy-card{min-width:0;padding:20px}
+.insured-detail-policy-header{display:flex;align-items:center;justify-content:space-between;gap:15px;padding-bottom:16px;margin-bottom:16px;border-bottom:1px solid #e9eff6}
+.insured-detail-policy-header h3{margin:0;color:#1e3556;font-size:18px}
+.insured-detail-policy-header p{margin:5px 0 0;color:var(--muted);font-size:11px}
+.insured-detail-policy-actions{justify-content:flex-end}
+.insured-detail-policy-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+.insured-detail-subsection{min-width:0;margin-top:17px;padding-top:15px;border-top:1px solid #edf1f7}
+.insured-detail-subsection .insured-detail-section-heading{margin-bottom:11px}
+.insured-detail-coverage-details{margin-top:13px;border:1px solid #e4ebf4;border-radius:8px;background:#fbfcfe}
+.insured-detail-coverage-details summary{padding:11px 13px;color:#355477;font-size:11px;font-weight:750;cursor:pointer}
+.insured-detail-tree{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px;padding:0 13px 13px}
+.insured-detail-tree-group{min-width:0;padding:10px;border:1px solid #e8eef6;border-radius:7px;background:#fff}
+.insured-detail-tree-group>strong{display:block;margin-bottom:7px;color:#284464;font-size:10px;text-transform:uppercase}
+.insured-detail-tree-item{display:flex;justify-content:space-between;gap:10px;padding:5px 0;border-bottom:1px solid #f0f3f7;font-size:10px}
+.insured-detail-tree-item:last-child{border-bottom:0}
+.insured-detail-tree-item span{color:#7b8ba1}
+.insured-detail-tree-item strong{color:#344b68;text-align:right;overflow-wrap:anywhere}
+.insured-detail-related-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.insured-detail-related-grid .insured-detail-subsection{margin-top:15px}
+.insured-detail-related-list{display:flex;flex-direction:column;gap:7px;margin:0;padding:0;list-style:none}
+.insured-detail-related-list li{display:flex;justify-content:space-between;gap:12px;padding:9px 10px;border:1px solid #e8eef6;border-radius:7px;background:#fbfcfe;font-size:10px}
+.insured-detail-related-list li strong{color:#284464;overflow-wrap:anywhere}
+.insured-detail-related-list li span{color:#7788a0;text-align:right}
+@media(max-width:1050px){.insured-detail-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.insured-detail-policy-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.insured-detail-main{padding:12px}.insured-detail-page-actions{width:100%}.insured-detail-page-actions .btn{flex:1}.insured-detail-hero{align-items:flex-start;flex-direction:column;padding:19px}.insured-detail-stats{gap:8px}.insured-detail-stat{padding:12px}.insured-detail-stat strong{font-size:22px}.insured-detail-section{padding:14px}.insured-detail-info-grid,.insured-detail-policy-grid,.insured-detail-tree,.insured-detail-related-grid{grid-template-columns:1fr}.insured-detail-policy-card{padding:15px}.insured-detail-policy-header{align-items:flex-start;flex-direction:column}.insured-detail-policy-actions{width:100%;justify-content:flex-start}}

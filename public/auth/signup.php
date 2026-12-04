@@ -79,7 +79,7 @@ if($_SERVER['REQUEST_METHOD']==='POST'){
   } elseif($action==='create_password') {
    $c=$_SESSION['signup_context']??null;if(!$c||($_SESSION['signup_stage']??'')!=='password')throw new RuntimeException('Complete email verification first.');
    $p=(string)($_POST['password']??'');$p2=(string)($_POST['confirm_password']??'');
-   if(strlen($p)<12||!preg_match('/[A-Za-z]/',$p)||!preg_match('/[0-9]/',$p))throw new RuntimeException('Use 12+ characters including letters and numbers.');
+   if(mb_strlen($p)<6)throw new RuntimeException('Password must be at least 6 characters long.');
    if(!hash_equals($p,$p2))throw new RuntimeException('Passwords do not match.');
    $q=db()->prepare('SELECT id FROM signup_verifications WHERE id=:id AND insured_id=:insured AND email=:email AND verified_at IS NOT NULL AND expires_at>UTC_TIMESTAMP()');$q->execute(['id'=>$c['verification_id'],'insured'=>$c['insured_id'],'email'=>$c['email']]);if(!$q->fetch())throw new RuntimeException('Verification expired. Start again.');
    $q=db()->prepare('SELECT legal_name FROM insureds WHERE id=:id AND email=:email AND status="active"');$q->execute(['id'=>$c['insured_id'],'email'=>$c['email']]);$insured=$q->fetch();if(!$insured)throw new RuntimeException('Insured record changed. Contact the agency.');
@@ -151,12 +151,12 @@ $registeredEmailValue=$dotVerified?(string)($signupContext['email']??''):'';
           <button class="btn primary full" type="submit">Verify Email</button>
         </form>
       <?php else: ?>
-        <p class="auth-step-intro">Create a strong password with at least 12 characters, including letters and numbers.</p>
+        <p class="auth-step-intro">Create a password with at least 6 characters. Letters, numbers or a combination are allowed.</p>
         <form method="post" autocomplete="on">
           <input type="hidden" name="_csrf" value="<?=e(csrfToken())?>">
           <input type="hidden" name="action" value="create_password">
-          <label>Create Password<input type="password" name="password" minlength="12" required autocomplete="new-password"></label>
-          <label>Confirm Password<input type="password" name="confirm_password" minlength="12" required autocomplete="new-password"></label>
+          <label>Create Password<input type="password" name="password" minlength="6" required autocomplete="new-password"></label>
+          <label>Confirm Password<input type="password" name="confirm_password" minlength="6" required autocomplete="new-password"></label>
           <button class="btn primary full" type="submit">Create Account</button>
         </form>
       <?php endif; ?>
