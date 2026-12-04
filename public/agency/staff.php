@@ -26,11 +26,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $name = trim((string)($_POST['full_name'] ?? ''));
             $email = mb_strtolower(trim((string)($_POST['staff_account_email'] ?? '')));
             $password = (string)($_POST['staff_temporary_password'] ?? '');
+            $confirmPassword = (string)($_POST['staff_confirm_password'] ?? '');
 
             if ($name === '') throw new RuntimeException('Enter the staff member name.');
             if (!filter_var($email, FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Enter a valid staff email address.');
             if (mb_strlen($password) < 6 || mb_strlen($password) > 12) {
-                throw new RuntimeException('Temporary password must be between 6 and 12 characters.');
+                throw new RuntimeException('Password must be between 6 and 12 characters.');
+            }
+            if (!hash_equals($password, $confirmPassword)) {
+                throw new RuntimeException('Password and confirmation do not match.');
             }
 
             $insert = db()->prepare(
@@ -168,7 +172,7 @@ $staffRows = db()->query(
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Staff Accounts · ACE Insurance</title>
-<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-8'))?>">
+<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-9'))?>">
 </head>
 <body>
 <header class="topbar">
@@ -225,7 +229,8 @@ $staffRows = db()->query(
           <input type="hidden" name="action" value="create">
           <label>Full Name<input name="full_name" maxlength="160" required value="<?=e((string)($createValues['full_name']??''))?>"></label>
           <label>Email Address<input type="email" id="staff-create-email" name="staff_account_email" maxlength="254" required value="<?=e((string)($createValues['staff_account_email']??''))?>" autocomplete="off" placeholder="name@example.com"></label>
-          <label>Password<input type="password" id="staff-create-password" name="staff_temporary_password" minlength="6" maxlength="12" required value="" autocomplete="new-password" placeholder="6 to 12 characters"></label>
+          <label>Create Password<input type="password" id="staff-create-password" name="staff_temporary_password" minlength="6" maxlength="12" required value="" autocomplete="new-password" placeholder="6 to 12 characters"></label>
+          <label>Confirm Password<input type="password" id="staff-create-confirm-password" name="staff_confirm_password" minlength="6" maxlength="12" required value="" autocomplete="new-password" placeholder="Re-enter password"></label>
           <div class="form-actions"><button class="btn primary" type="submit">Create Staff</button></div>
         </form>
       </section>
