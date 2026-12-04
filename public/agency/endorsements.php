@@ -661,7 +661,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Endorsement Management</title>
-<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-6'))?>">
+<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-7'))?>">
 <script src="<?=e(appUrl('/assets/amount-format.js'))?>" defer></script>
 <script src="<?=e(appUrl('/assets/us-date-format.js'))?>" defer></script>
 </head>
@@ -1059,7 +1059,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
               <td><?=e((string)($row['actor_name']??'Deleted user'))?><small class="endorsement-table-sub"><?=e(ucfirst((string)$row['actor_role']))?></small></td>
               <td><span class="endorsement-email-status is-<?=e((string)$row['email_status'])?>"><?=e(str_replace('_',' ',(string)$row['email_status']))?></span><?php if(!empty($row['email_to'])):?><small class="endorsement-table-sub"><?=e($row['email_to'])?></small><?php endif;?></td>
               <td><?=e((string)$row['created_at'])?></td>
-              <td><details class="endorsement-details"><summary>View</summary><pre><?=e(json_encode($decoded,JSON_PRETTY_PRINT|JSON_UNESCAPED_UNICODE)?:'{}')?></pre><?php if(!empty($row['email_error'])):?><p class="endorsement-email-error"><?=e($row['email_error'])?></p><?php endif;?></details></td>
+              <td><a class="btn light small-btn endorsement-view-button" href="<?=e(appUrl('/agency/endorsement-view.php?id='.(int)$row['id']))?>">View</a></td>
             </tr>
           <?php endforeach;?>
           <?php if(!$endorsementRows):?><tr><td colspan="8" class="muted endorsement-empty"><?=$staffFilter>0?'No endorsements were processed by the selected staff member.':'No endorsements have been processed yet.'?></td></tr><?php endif;?>
