@@ -1682,3 +1682,25 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
  .insured-detail-section-actions{width:100%;justify-content:space-between}
  .insured-detail-section-actions .btn{flex:0 0 auto}
 }
+
+
+/* Match endorsement driver/vehicle coverage checkboxes to the compact CRUD form controls. */
+.endorsement-fields .coverage-selection-option input[type=checkbox]{
+ flex:0 0 16px;
+ width:16px!important;
+ height:16px!important;
+ min-width:16px;
+ min-height:16px!important;
+ margin:1px 0 0!important;
+ padding:0!important;
+ border:0!important;
+ border-radius:3px;
+ background:initial;
+ box-shadow:none!important;
+ accent-color:#1d2e4f;
+}
+.endorsement-fields .coverage-selection-option input[type=checkbox]:focus{
+ box-shadow:none!important;
+ outline:2px solid #a9bdd8;
+ outline-offset:2px;
+}
