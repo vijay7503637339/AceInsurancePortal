@@ -20,6 +20,7 @@ CREATE TABLE IF NOT EXISTS endorsements (
  subject_type VARCHAR(30) NOT NULL,
  subject_record_id BIGINT UNSIGNED NULL,
  summary VARCHAR(500) NOT NULL,
+ status ENUM('open','closed') NOT NULL DEFAULT 'open',
  changes_json JSON NOT NULL,
  actor_user_id BIGINT UNSIGNED NULL,
  actor_role VARCHAR(30) NULL,

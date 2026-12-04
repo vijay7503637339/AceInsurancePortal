@@ -109,6 +109,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $policy = $q->fetch();
         if (!$policy) throw new InvalidArgumentException('The selected policy does not belong to this customer.');
 
+        $endorsementStatus = strtolower(trim((string)($_POST['endorsement_status'] ?? 'open')));
+        if (!in_array($endorsementStatus, ['open','closed'], true)) throw new InvalidArgumentException('Select Open or Closed as the endorsement status.');
         $category = trim((string)($_POST['category'] ?? ''));
         $actionType = trim((string)($_POST['action_type'] ?? ''));
         $summary = '';
@@ -529,12 +531,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 'customer'=>['id'=>$insuredId,'name'=>$customer['legal_name'],'dot_number'=>$customer['dot_number']],
                 'policy'=>['id'=>(int)$policy['id'],'number'=>$policy['policy_number']]
             ];
-            $q = $pdo->prepare("INSERT INTO endorsements (endorsement_number, insured_id, policy_id, category, action_type, subject_type, subject_record_id, summary, changes_json, actor_user_id, actor_role, email_to, email_status) VALUES (:number,:insured_id,:policy_id,:category,:action_type,:subject_type,:subject_id,:summary,:changes,:actor_id,:actor_role,:email_to,:email_status)");
+            $q = $pdo->prepare("INSERT INTO endorsements (endorsement_number, insured_id, policy_id, category, action_type, subject_type, subject_record_id, summary, changes_json, status, actor_user_id, actor_role, email_to, email_status) VALUES (:number,:insured_id,:policy_id,:category,:action_type,:subject_type,:subject_id,:summary,:changes,:status,:actor_id,:actor_role,:email_to,:email_status)");
             $q->execute([
                 'number'=>$number,'insured_id'=>$insuredId,'policy_id'=>(int)$policyId,
                 'category'=>$category,'action_type'=>$actionType,'subject_type'=>$subjectType,
                 'subject_id'=>$subjectId,'summary'=>$summary,
                 'changes'=>json_encode($changes,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),
+                'status'=>$endorsementStatus,
                 'actor_id'=>(int)$u['id'],'actor_role'=>(string)$u['role'],
                 'email_to'=>$recipient !== '' ? $recipient : null,
                 'email_status'=>$recipient !== '' ? 'pending' : 'no_email'
@@ -661,7 +664,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Endorsement Management</title>
-<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-7'))?>">
+<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-8'))?>">
 <script src="<?=e(appUrl('/assets/amount-format.js'))?>" defer></script>
 <script src="<?=e(appUrl('/assets/us-date-format.js'))?>" defer></script>
 </head>
@@ -743,6 +746,14 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
               <?php endforeach;?>
             </select>
           </label>
+          <div class="endorsement-policy-fields">
+            <label>Endorsement Status
+              <select name="endorsement_status" id="endorsement-status" required>
+                <option value="open" <?=((string)($form['endorsement_status']??'open')==='open')?'selected':''?>>Open</option>
+                <option value="closed" <?=((string)($form['endorsement_status']??'open')==='closed')?'selected':''?>>Closed</option>
+              </select>
+            </label>
+          </div>
         </section>
 
         <section class="panel endorsement-type-panel">
@@ -1017,6 +1028,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
             <div><span>Policy</span><strong id="endorsement-review-policy"><?=e((string)($selectedPolicy['policy_number']??''))?></strong></div>
             <div><span>Change Area</span><strong id="endorsement-review-category">Driver</strong></div>
             <div><span>Action</span><strong id="endorsement-review-action">Choose an action</strong></div>
+            <div><span>Endorsement Status</span><strong id="endorsement-review-status">Open</strong></div>
           </div>
           <div class="endorsement-email-note">An email notification will be attempted to the customer's registered email. Email status is retained with the endorsement history.</div>
           <div class="endorsement-form-actions"><button class="btn primary" type="submit">Submit Endorsement</button><a class="btn light" href="<?=e(appUrl('/agency/endorsements.php?insured_id='.$insuredId.'&policy_id='.$selectedPolicyId))?>">Cancel</a></div>
@@ -1047,7 +1059,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
       </div>
       <div class="table-wrap">
         <table class="endorsement-table">
-          <thead><tr><th>Endorsement</th><th>Customer</th><th>Policy</th><th>Change</th><th>Processed By</th><th>Email</th><th>Date (UTC)</th><th>Details</th></tr></thead>
+          <thead><tr><th>Endorsement</th><th>Customer</th><th>Policy</th><th>Change</th><th>Status</th><th>Processed By</th><th>Email</th><th>Date (UTC)</th><th>Details</th></tr></thead>
           <tbody>
           <?php foreach($endorsementRows as $row):?>
             <?php $decoded=json_decode((string)$row['changes_json'],true);$decoded=is_array($decoded)?$decoded:[];?>
@@ -1056,13 +1068,14 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
               <td><?=e($row['legal_name'])?><small class="endorsement-table-sub">DOT <?=e($row['dot_number'])?></small></td>
               <td><?=e((string)($row['policy_number']??'—'))?></td>
               <td><span class="endorsement-category-pill"><?=e(ucfirst((string)$row['category']))?></span><small class="endorsement-table-sub"><?=e($row['summary'])?></small></td>
+              <td><span class="endorsement-record-status is-<?=e(strtolower((string)($row['status']??'open')))?>"><?=e(ucfirst((string)($row['status']??'open')))?></span></td>
               <td><?=e((string)($row['actor_name']??'Deleted user'))?><small class="endorsement-table-sub"><?=e(ucfirst((string)$row['actor_role']))?></small></td>
               <td><span class="endorsement-email-status is-<?=e((string)$row['email_status'])?>"><?=e(str_replace('_',' ',(string)$row['email_status']))?></span><?php if(!empty($row['email_to'])):?><small class="endorsement-table-sub"><?=e($row['email_to'])?></small><?php endif;?></td>
               <td><?=e((string)$row['created_at'])?></td>
               <td><a class="btn light small-btn endorsement-view-button" href="<?=e(appUrl('/agency/endorsement-view.php?id='.(int)$row['id']))?>">View</a></td>
             </tr>
           <?php endforeach;?>
-          <?php if(!$endorsementRows):?><tr><td colspan="8" class="muted endorsement-empty"><?=$staffFilter>0?'No endorsements were processed by the selected staff member.':'No endorsements have been processed yet.'?></td></tr><?php endif;?>
+          <?php if(!$endorsementRows):?><tr><td colspan="9" class="muted endorsement-empty"><?=$staffFilter>0?'No endorsements were processed by the selected staff member.':'No endorsements have been processed yet.'?></td></tr><?php endif;?>
           </tbody>
         </table>
       </div>
@@ -1149,6 +1162,9 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
     document.getElementById('endorsement-review-policy').textContent = policyText;
     document.getElementById('endorsement-review-category').textContent = labels[cat] || '—';
     document.getElementById('endorsement-review-action').textContent = actionLabels[action.value] || 'Choose an action';
+    const statusSelect = form.querySelector('select[name="endorsement_status"]');
+    const statusReview = document.getElementById('endorsement-review-status');
+    if (statusReview) statusReview.textContent = statusSelect && statusSelect.selectedOptions[0] ? statusSelect.selectedOptions[0].textContent : 'Open';
     updateCoverageAmountFields();
     updateCoverageAddFields();
   }
@@ -1170,6 +1186,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
       target.search = '';
       target.searchParams.set('insured_id', insuredInput ? insuredInput.value : '');
       target.searchParams.set('policy_id', policySelect.value);
+      target.searchParams.set('mode', 'create');
       window.location.assign(target.toString());
     });
   }

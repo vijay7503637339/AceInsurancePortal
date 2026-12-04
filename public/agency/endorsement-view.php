@@ -210,6 +210,8 @@ $afterRecord = $detail[$category.'_after'] ?? ($changes['after'] ?? null);
 $policyBefore = $detail['before'] ?? null;
 $policyAfter = $detail['after'] ?? null;
 $emailStatus = (string)($endorsement['email_status'] ?? 'pending');
+$endorsementStatus = strtolower((string)($endorsement['status'] ?? 'open'));
+if (!in_array($endorsementStatus, ['open','closed'], true)) $endorsementStatus = 'open';
 $emailStatusLabel = ucwords(str_replace('_',' ',$emailStatus));
 $processedBy = trim((string)($endorsement['actor_name'] ?? ''));
 if ($processedBy === '') $processedBy = 'Deleted user';
@@ -222,7 +224,7 @@ $subject = $categoryLabel.' · '.$actionLabel;
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title><?=e((string)$endorsement['endorsement_number'])?> · Endorsement Details</title>
-<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-7'))?>">
+<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-8'))?>">
 </head>
 <body class="endorsement-view-page">
 <header class="topbar">
@@ -256,11 +258,11 @@ $subject = $categoryLabel.' · '.$actionLabel;
         <h2><?=e((string)$endorsement['endorsement_number'])?></h2>
         <p><?=e($summary !== '' ? $summary : 'No summary was recorded.')?></p>
       </div>
-      <span class="ev-category-pill"><?=e($subject)?></span>
+      <div class="ev-hero-badges"><span class="ev-category-pill"><?=e($subject)?></span><span class="endorsement-record-status is-<?=e($endorsementStatus)?>"><?=e(ucfirst($endorsementStatus))?></span></div>
     </section>
 
     <section class="panel ev-section">
-      <div class="ev-section-heading"><h2>Endorsement Information</h2><span class="ev-status-pill">Processed</span></div>
+      <div class="ev-section-heading"><h2>Endorsement Information</h2><span class="endorsement-record-status is-<?=e($endorsementStatus)?>"><?=e(ucfirst($endorsementStatus))?></span></div>
       <div class="ev-info-grid">
         <div><span>Customer</span><strong><?=e((string)$endorsement['legal_name'])?></strong><small>DOT <?=e((string)$endorsement['dot_number'])?></small></div>
         <div><span>Policy Number</span><strong><?=e((string)($endorsement['policy_number'] ?? 'Not linked'))?></strong><small><?=e((string)($endorsement['business_line'] ?? ''))?></small></div>

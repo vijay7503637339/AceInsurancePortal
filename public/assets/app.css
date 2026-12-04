@@ -1930,3 +1930,44 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
  .ev-detail-row{gap:9px}
  .ev-detail-row>span{flex-basis:44%}
 }
+
+
+/* Staff account management and endorsement lifecycle statuses. */
+.staff-main{max-width:1500px;min-width:0}
+.staff-form-panel,.staff-list-panel{padding:20px;min-width:0}
+.staff-panel-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:16px}
+.staff-panel-heading h2{margin:0 0 5px;color:#203653;font-size:17px}
+.staff-panel-heading p{margin:0;color:#71819a;font-size:12px;line-height:1.5}
+.staff-form{align-items:start}
+.staff-form label{min-width:0}
+.staff-password-section{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px;padding:15px;border:1px solid #e1e9f3;border-radius:9px;background:#f8faff}
+.staff-password-section h3,.staff-password-section p{grid-column:1/-1;margin:0}
+.staff-password-section h3{display:flex;align-items:center;gap:9px;color:#2d4768;font-size:13px}
+.staff-password-section h3 span{padding:4px 7px;border-radius:5px;background:#edf3fc;color:#577398;font-size:9px;font-weight:850;text-transform:uppercase}
+.staff-password-section p{color:#7789a1;font-size:11px}
+.staff-password-section label{display:flex;flex-direction:column;gap:7px;color:#354963;font-size:12px;font-weight:750}
+.staff-password-section input{width:100%;min-width:0;padding:11px 12px;border:1px solid #cbd9ec;border-radius:7px;background:#fff;color:#203653;font:inherit;font-size:13px}
+.staff-table{min-width:900px}
+.staff-table td{vertical-align:middle}
+.staff-status-pill{display:inline-flex;padding:5px 9px;border-radius:7px;background:#e8f7ee;color:#176b45;font-size:10px;font-weight:850}
+.staff-status-pill.is-inactive{background:#fff1ee;color:#a34533}
+.staff-row-actions{display:flex;align-items:center;gap:7px;white-space:nowrap}
+.staff-row-actions form{margin:0}
+.staff-delete-button{border-color:#efc9c4!important;color:#9f3028!important}
+.staff-empty{text-align:center;padding:28px!important}
+.endorsement-policy-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:15px}
+.endorsement-policy-fields label{display:flex;min-width:0;flex-direction:column;gap:7px;color:#344761;font-size:12px;font-weight:750}
+.endorsement-policy-fields select{width:100%;min-width:0;min-height:43px;padding:10px 12px;border:1px solid #ccd9e9;border-radius:8px;background:#fff;color:#203653;font:inherit;font-size:13px;outline:none}
+.endorsement-policy-fields select:focus{border-color:#7592ba;box-shadow:0 0 0 3px rgba(29,46,79,.1)}
+.endorsement-record-status{display:inline-flex;align-items:center;justify-content:center;min-width:62px;padding:5px 9px;border:1px solid transparent;border-radius:20px;font-size:10px;font-weight:850;text-transform:capitalize;white-space:nowrap}
+.endorsement-record-status.is-open{border-color:#f0dfb9;background:#fff7e6;color:#8c610c}
+.endorsement-record-status.is-closed{border-color:#cfe8d8;background:#eaf8ef;color:#1e704a}
+.ev-hero-badges{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ev-section-heading .endorsement-record-status{flex:0 0 auto}
+@media(max-width:900px){.staff-table{min-width:850px}}
+@media(max-width:680px){
+ .staff-form-panel,.staff-list-panel{padding:15px}
+ .staff-password-section,.endorsement-policy-fields{grid-template-columns:1fr}
+ .staff-password-section{padding:12px}
+ .staff-password-section h3,.staff-password-section p{grid-column:1}
+}
