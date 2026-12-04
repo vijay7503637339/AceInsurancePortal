@@ -78,14 +78,41 @@ $coverageLabelMap = [
  'physical_damage'=>'Physical Damage','motor_truck_cargo'=>'Motor Truck Cargo','umbrella_liability'=>'Umbrella Liability',
  'excess_liability'=>'Excess Liability','workers_compensation_employers_liability'=>"Workers Compensation & Employers' Liability"
 ];
-$renderTree = function ($data) use (&$renderTree, $label, $display): string {
-    if (!is_array($data) || !$data) return '<span class="muted">No additional coverage details.</span>';
+$coverageOptionLabelMap = [
+ 'claims_made'=>'Claims-Made','occur'=>'Occur','aggregate_policy'=>'Policy','aggregate_project'=>'Project',
+ 'aggregate_location'=>'Location','any_auto'=>'Any Auto','all_owned_autos'=>'All Owned Autos',
+ 'hired_autos'=>'Hired Autos','scheduled_autos'=>'Scheduled Autos','non_owned_autos'=>'Non-Owned Autos',
+ 'deductible'=>'Deductible','retention'=>'Retention','per_statute'=>'Per Statute','other'=>'Other'
+];
+$renderTree = function ($data) use (&$renderTree, $label, $display, $coverageLabelMap, $coverageOptionLabelMap): string {
+    if (!is_array($data) || !$data) return '<p class="insured-detail-tree-empty">No additional coverage details.</p>';
+
+    // JSON list values (such as insurance_types and selected coverage options) are
+    // rendered as readable chips instead of exposing their numeric array indexes.
+    if (array_is_list($data)) {
+        $html = '<div class="insured-detail-tree-chips">';
+        foreach ($data as $value) {
+            if (is_array($value)) {
+                $html .= '<div class="insured-detail-tree-list-item">' . $renderTree($value) . '</div>';
+                continue;
+            }
+            $raw = (string)$value;
+            $caption = $coverageLabelMap[$raw] ?? $coverageOptionLabelMap[$raw] ?? $label($raw);
+            $html .= '<span>' . e($caption) . '</span>';
+        }
+        return $html . '</div>';
+    }
+
     $html = '<div class="insured-detail-tree">';
     foreach ($data as $key => $value) {
+        $rawKey = (string)$key;
+        $caption = $coverageLabelMap[$rawKey] ?? $coverageOptionLabelMap[$rawKey] ?? $label($rawKey);
         if (is_array($value)) {
-            if ($value) $html .= '<section class="insured-detail-tree-group"><strong>' . e($label((string)$key)) . '</strong>' . $renderTree($value) . '</section>';
+            if ($value) {
+                $html .= '<section class="insured-detail-tree-group"><strong>' . e($caption) . '</strong>' . $renderTree($value) . '</section>';
+            }
         } else {
-            $html .= '<div class="insured-detail-tree-item"><span>' . e($label((string)$key)) . '</span><strong>' . e($display($value)) . '</strong></div>';
+            $html .= '<div class="insured-detail-tree-item"><span>' . e($caption) . '</span><strong>' . e($display($value)) . '</strong></div>';
         }
     }
     return $html . '</div>';
@@ -93,7 +120,7 @@ $renderTree = function ($data) use (&$renderTree, $label, $display): string {
 ?>
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e((string)$customer['legal_name'])?> · Insured Details</title><link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-3'))?>"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e((string)$customer['legal_name'])?> · Insured Details</title><link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-5'))?>"></head>
 <body class="insured-detail-page">
 <header class="topbar"><div><strong>ACE Insurance</strong><span>Agency Portal</span></div><div><?=e($u['full_name'])?> · <?=e($u['role'])?> <a class="btn light small-btn" href="<?=e(appUrl('/agency/change-password.php'))?>">Change Password</a><a class="btn light small-btn" href="<?=e(appUrl('/logout.php'))?>">Logout</a></div></header>
 <div class="layout">
