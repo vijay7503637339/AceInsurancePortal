@@ -424,24 +424,17 @@ if ($selectedPolicy) {
         $vehicles = $vehicleQ->fetchAll();
     }
 
+    // Drivers are managed at the insured-customer level. The customer dashboard's
+    // "Drivers on file" list must include every active driver for this insured,
+    // even when a driver has not yet been linked to the currently selected policy.
     $driverQ = db()->prepare(
-        'SELECT d.id, d.full_name, d.license_number, d.license_state, d.is_excluded, d.coverage_selections
-         FROM policy_drivers pd
-         INNER JOIN drivers d ON d.id = pd.driver_id
-         WHERE pd.policy_id = :policy_id AND d.insured_id = :insured_id AND d.status = "active"
-         ORDER BY d.full_name'
+        'SELECT id, full_name, license_number, license_state, is_excluded, coverage_selections
+         FROM drivers
+         WHERE insured_id = :insured_id AND status = "active"
+         ORDER BY full_name'
     );
-    $driverQ->execute(['policy_id' => $selectedPolicy['id'], 'insured_id' => $insuredId]);
+    $driverQ->execute(['insured_id' => $insuredId]);
     $drivers = $driverQ->fetchAll();
-    if (!$drivers) {
-        // Agency driver records currently belong to an insured; use those records as the fallback.
-        $driverQ = db()->prepare(
-            'SELECT id, full_name, license_number, license_state, is_excluded, coverage_selections
-             FROM drivers WHERE insured_id = :insured_id AND status = "active" ORDER BY full_name'
-        );
-        $driverQ->execute(['insured_id' => $insuredId]);
-        $drivers = $driverQ->fetchAll();
-    }
 
     // Resolve the saved coverage keys to the readable labels shown to customers.
     $attachCustomerCoverageNames = static function (array $records): array {
