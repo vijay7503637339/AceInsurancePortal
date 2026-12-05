@@ -428,16 +428,13 @@ if ($selectedPolicy) {
     $driverQ->execute(['insured_id' => $insuredId]);
     $drivers = $driverQ->fetchAll();
 
-    // Resolve the saved coverage keys to the readable labels shown to customers.
-    $attachCustomerCoverageNames = static function (array $records): array {
-        foreach ($records as &$record) {
-            $record['coverage_names'] = CoverageSelection::labels($record['coverage_selections'] ?? []);
-        }
-        unset($record);
-        return $records;
+    // Render a consistent green check for selected coverages and a dash otherwise.
+    $customerCoverageMark = static function (array $record, string $coverageKey): string {
+        $selectedKeys = CoverageSelection::normalize($record['coverage_selections'] ?? []);
+        return in_array($coverageKey, $selectedKeys, true)
+            ? '<span class="customer-coverage-mark is-selected" role="img" aria-label="Selected" title="Selected">&#10003;</span>'
+            : '<span class="customer-coverage-mark is-empty" role="img" aria-label="Not selected" title="Not selected">—</span>';
     };
-    $vehicles = $attachCustomerCoverageNames($vehicles);
-    $drivers = $attachCustomerCoverageNames($drivers);
 
     $coverages = customerCoverageCards($selectedPolicy);
 }
@@ -792,7 +789,7 @@ $flash = getFlash();
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Customer Portal · Ace Insurance</title>
-<link rel="stylesheet" href="<?= customerText(appUrl('/assets/app.css')) ?>">
+<link rel="stylesheet" href="<?= customerText(appUrl('/assets/app.css?v=20261205-4')) ?>">
 </head>
 <body class="customer-portal">
 <header class="topbar customer-topbar">
@@ -914,17 +911,41 @@ $flash = getFlash();
             </div>
 
             <div class="policy-bottom-grid">
-                <section class="panel policy-table-panel"><div class="section-heading"><h2>Vehicles <span class="count-pill"><?= count($vehicles) ?></span></h2><span class="muted small">Covered / insured vehicles</span></div>
-                    <div class="table-wrap"><table><thead><tr><th>VIN</th><th>Make</th><th>Model</th><th>Year</th><th>Unit</th><th>Value</th><th>Selected Coverages</th></tr></thead><tbody>
-                    <?php foreach ($vehicles as $vehicle): ?><tr><td class="mono"><?= customerText($vehicle['vin']) ?></td><td><?= customerText($vehicle['make'] ?: '—') ?></td><td><?= customerText($vehicle['model'] ?: '—') ?></td><td><?= customerText($vehicle['model_year'] ?: '—') ?></td><td><?= customerText($vehicle['unit_number'] ?: '—') ?></td><td><?= customerMoney($vehicle['value_amount']) ?></td><td><?= customerText($vehicle['coverage_names'] ? implode(', ', $vehicle['coverage_names']) : '—') ?></td></tr><?php endforeach; ?>
-                    <?php if (!$vehicles): ?><tr><td colspan="7" class="empty-cell">No vehicles have been added to this insured account.</td></tr><?php endif; ?>
+                <section class="panel policy-table-panel"><div class="section-heading"><h2>Vehicles <span class="count-pill"><?= count($vehicles) ?></span></h2><span class="muted small">✓ Selected · — Not selected</span></div>
+                    <div class="table-wrap"><table class="customer-coverage-table customer-vehicle-coverage-table"><thead><tr>
+                        <th>VIN</th><th>Make</th><th>Model</th><th>Year</th><th>Unit</th><th>Value</th>
+                        <th class="customer-coverage-heading" title="Commercial General Liability">Commercial General<br>Liability</th>
+                        <th class="customer-coverage-heading" title="Automobile Liability">Automobile<br>Liability</th>
+                        <th class="customer-coverage-heading" title="Motor Truck Cargo">Motor Truck<br>Cargo</th>
+                        <th class="customer-coverage-heading" title="Physical Damage">Physical<br>Damage</th>
+                    </tr></thead><tbody>
+                    <?php foreach ($vehicles as $vehicle): ?><tr>
+                        <td class="mono"><?= customerText($vehicle['vin']) ?></td><td><?= customerText($vehicle['make'] ?: '—') ?></td><td><?= customerText($vehicle['model'] ?: '—') ?></td><td><?= customerText($vehicle['model_year'] ?: '—') ?></td><td><?= customerText($vehicle['unit_number'] ?: '—') ?></td><td><?= customerMoney($vehicle['value_amount']) ?></td>
+                        <td class="customer-coverage-indicator"><?= $customerCoverageMark($vehicle, 'commercial_general_liability') ?></td>
+                        <td class="customer-coverage-indicator"><?= $customerCoverageMark($vehicle, 'automobile_liability') ?></td>
+                        <td class="customer-coverage-indicator"><?= $customerCoverageMark($vehicle, 'motor_truck_cargo') ?></td>
+                        <td class="customer-coverage-indicator"><?= $customerCoverageMark($vehicle, 'physical_damage') ?></td>
+                    </tr><?php endforeach; ?>
+                    <?php if (!$vehicles): ?><tr><td colspan="10" class="empty-cell">No vehicles have been added to this insured account.</td></tr><?php endif; ?>
                     </tbody></table></div>
                 </section>
 
-                <section class="panel policy-table-panel"><div class="section-heading"><h2>Drivers <span class="count-pill"><?= count($drivers) ?></span></h2><span class="muted small">Drivers on file</span></div>
-                    <div class="table-wrap"><table><thead><tr><th>Name</th><th>License</th><th>State</th><th>Excluded</th><th>Selected Coverages</th></tr></thead><tbody>
-                    <?php foreach ($drivers as $driver): ?><tr><td><?= customerText($driver['full_name']) ?></td><td><?= customerText($driver['license_number'] ?: '—') ?></td><td><?= customerText($driver['license_state'] ?: '—') ?></td><td><span class="status-pill <?= empty($driver['is_excluded']) ? 'is-active' : 'is-inactive' ?>"><?= empty($driver['is_excluded']) ? 'No' : 'Yes' ?></span></td><td><?= customerText($driver['coverage_names'] ? implode(', ', $driver['coverage_names']) : '—') ?></td></tr><?php endforeach; ?>
-                    <?php if (!$drivers): ?><tr><td colspan="5" class="empty-cell">No drivers have been added to this insured account.</td></tr><?php endif; ?>
+                <section class="panel policy-table-panel"><div class="section-heading"><h2>Drivers <span class="count-pill"><?= count($drivers) ?></span></h2><span class="muted small">✓ Selected · — Not selected</span></div>
+                    <div class="table-wrap"><table class="customer-coverage-table customer-driver-coverage-table"><thead><tr>
+                        <th>Name</th><th>License</th><th>State</th><th>Excluded</th>
+                        <th class="customer-coverage-heading" title="Commercial General Liability">Commercial General<br>Liability</th>
+                        <th class="customer-coverage-heading" title="Automobile Liability">Automobile<br>Liability</th>
+                        <th class="customer-coverage-heading" title="Motor Truck Cargo">Motor Truck<br>Cargo</th>
+                        <th class="customer-coverage-heading" title="Physical Damage">Physical<br>Damage</th>
+                    </tr></thead><tbody>
+                    <?php foreach ($drivers as $driver): ?><tr>
+                        <td><?= customerText($driver['full_name']) ?></td><td><?= customerText($driver['license_number'] ?: '—') ?></td><td><?= customerText($driver['license_state'] ?: '—') ?></td><td><span class="status-pill <?= empty($driver['is_excluded']) ? 'is-active' : 'is-inactive' ?>"><?= empty($driver['is_excluded']) ? 'No' : 'Yes' ?></span></td>
+                        <td class="customer-coverage-indicator"><?= $customerCoverageMark($driver, 'commercial_general_liability') ?></td>
+                        <td class="customer-coverage-indicator"><?= $customerCoverageMark($driver, 'automobile_liability') ?></td>
+                        <td class="customer-coverage-indicator"><?= $customerCoverageMark($driver, 'motor_truck_cargo') ?></td>
+                        <td class="customer-coverage-indicator"><?= $customerCoverageMark($driver, 'physical_damage') ?></td>
+                    </tr><?php endforeach; ?>
+                    <?php if (!$drivers): ?><tr><td colspan="8" class="empty-cell">No drivers have been added to this insured account.</td></tr><?php endif; ?>
                     </tbody></table></div>
                 </section>
             </div>

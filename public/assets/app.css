@@ -1989,3 +1989,57 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
 .endorsement-status-form .btn{min-width:42px;padding:5px 7px;font-size:10px}
 .endorsement-row-actions{gap:5px}
 .endorsement-table .sticky-action-column{min-width:158px}
+
+
+/* Customer panel: one column per insured coverage for each vehicle and driver. */
+.policy-table-panel .customer-coverage-table{
+    width:100%;
+    border-collapse:separate;
+    border-spacing:0;
+}
+.policy-table-panel .customer-vehicle-coverage-table{min-width:1120px}
+.policy-table-panel .customer-driver-coverage-table{min-width:1010px}
+.policy-table-panel .customer-coverage-table th.customer-coverage-heading{
+    min-width:116px;
+    max-width:136px;
+    padding:11px 8px;
+    text-align:center;
+    white-space:normal;
+    line-height:1.4;
+    vertical-align:middle;
+}
+.policy-table-panel .customer-coverage-table td.customer-coverage-indicator{
+    min-width:88px;
+    padding:10px 8px;
+    text-align:center;
+    vertical-align:middle;
+}
+.customer-coverage-mark{
+    display:inline-flex;
+    width:25px;
+    height:25px;
+    align-items:center;
+    justify-content:center;
+    border-radius:50%;
+    font-size:15px;
+    font-weight:900;
+    line-height:1;
+}
+.customer-coverage-mark.is-selected{
+    border:1px solid #b9e7ca;
+    background:#e7f8ed;
+    color:#16834b;
+}
+.customer-coverage-mark.is-empty{
+    width:auto;
+    height:auto;
+    border:0;
+    background:transparent;
+    color:#a0acbb;
+    font-size:17px;
+    font-weight:650;
+}
+@media(max-width:560px){
+    .policy-table-panel .customer-coverage-table th.customer-coverage-heading{min-width:108px;padding:10px 7px;font-size:9px}
+    .policy-table-panel .customer-coverage-table td.customer-coverage-indicator{min-width:78px;padding:9px 7px}
+}
