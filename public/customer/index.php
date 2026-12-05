@@ -260,8 +260,7 @@ function sendCertificateMail(array $to, array $cc, string $policyNumber, string 
         throw new \RuntimeException('The generated certificate attachment is not a valid PDF.');
     }
 
-    // ACE Insurance is always copied; any additional CC addresses entered by the customer are retained.
-    $cc = array_values(array_unique(array_merge($cc, ['info@AceInsure.com'])));
+    // Customer account email and any optional customer-entered CC addresses are supplied by the send action.
     $safePolicy = preg_replace('/[^A-Za-z0-9_-]+/', '-', $policyNumber) ?: 'policy';
     $filename = 'certificate-' . trim($safePolicy, '-') . '.pdf';
     $subject = 'Certificate of Insurance - ' . trim(str_replace(["\r", "\n"], '', $insuredName));
@@ -616,10 +615,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['certificate_action'])
         $ccEmails = [];
         if ($action === 'send') {
             $toEmails = certificateEmails($certificateForm['broker_emails']);
-            $ccMap = [];
-            foreach (array_merge(certificateEmails($certificateForm['cc_emails']), ['info@AceInsure.com']) as $address) $ccMap[strtolower($address)] = $address;
-            $ccEmails = array_values($ccMap);
             if (!$toEmails) throw new \RuntimeException('Enter at least one broker email address.');
+
+            // Read the currently authenticated customer's email directly from the database.
+            $customerEmailQuery = db()->prepare(
+                'SELECT email FROM users
+                 WHERE id = :user_id AND role = "customer" AND insured_id = :insured_id AND is_active = 1
+                 LIMIT 1'
+            );
+            $customerEmailQuery->execute([
+                'user_id' => (int)($u['id'] ?? 0),
+                'insured_id' => $insuredId,
+            ]);
+            $customerEmail = trim((string)($customerEmailQuery->fetchColumn() ?: ''));
+            if (!filter_var($customerEmail, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $customerEmail)) {
+                throw new \RuntimeException('Your customer account email address is missing or invalid. Please contact your agency before sending the certificate.');
+            }
+
+            // Always CC the logged-in customer's registered account email. Optional CC addresses remain supported.
+            $toLookup = array_fill_keys(array_map('strtolower', $toEmails), true);
+            $ccMap = [];
+            foreach (array_merge(certificateEmails($certificateForm['cc_emails']), [$customerEmail]) as $address) {
+                $key = strtolower($address);
+                if (!isset($toLookup[$key])) $ccMap[$key] = $address;
+            }
+            $ccEmails = array_values($ccMap);
         }
 
         $selectedVehicles = array_values(array_filter(
@@ -943,7 +963,7 @@ $flash = getFlash();
                         <input type="hidden" name="policy_id" value="<?= (int)$selectedPolicy['id'] ?>">
                         <div class="cert-form-section">EMAIL DELIVERY</div>
                         <label>Broker Email(s)<input type="text" name="broker_emails" value="<?= customerText((string)$certificateForm['broker_emails']) ?>" placeholder="broker@example.com, broker2@example.com"><small>Required only when sending. Separate multiple email addresses with commas.</small></label>
-                        <label>Additional CC Email(s)<input type="text" name="cc_emails" value="<?= customerText((string)$certificateForm['cc_emails']) ?>" placeholder="additional@example.com"><small>Optional. <strong>info@AceInsure.com</strong> is automatically copied on every certificate email.</small></label>
+                        <label>Additional CC Email(s)<input type="text" name="cc_emails" value="<?= customerText((string)$certificateForm['cc_emails']) ?>" placeholder="additional@example.com"><small>Optional. The customer's registered account email is automatically copied on every certificate email.</small></label>
                         <div class="cert-form-section">BROKER / CERTIFICATE HOLDER</div>
                         <label>Broker Name *<input type="text" name="broker_name" value="<?= customerText((string)$certificateForm['broker_name']) ?>" required maxlength="190" placeholder="Certificate holder name"></label>
                         <label>Broker Address *<textarea name="broker_address" rows="3" maxlength="700" required placeholder="Certificate holder address"><?= customerText((string)$certificateForm['broker_address']) ?></textarea><small>This broker name and address will be placed in the Certificate Holder section of the PDF.</small></label>
@@ -1030,7 +1050,7 @@ $flash = getFlash();
         <p class="certificate-success-copy">The Certificate of Insurance for <strong><?= customerText((string)($certificateSentModal['customer_name'] ?? '')) ?></strong> has been sent with the PDF attached.</p>
         <div class="certificate-success-meta">
             <div><span>Sent to</span><strong><?= customerText((string)($certificateSentModal['broker_emails'] ?? '')) ?></strong></div>
-            <div><span>CC</span><strong><?= customerText((string)($certificateSentModal['cc_emails'] ?? 'info@AceInsure.com')) ?></strong></div>
+            <div><span>CC</span><strong><?= customerText((string)($certificateSentModal['cc_emails'] ?? '—')) ?></strong></div>
             <div><span>Attachment</span><strong>Certificate of Insurance · PDF</strong></div>
         </div>
         <a class="btn primary certificate-success-done" href="<?= customerText(appUrl('/customer/index.php?tab=policies&policy_id='.(int)($certificateSentModal['policy_id'] ?? 0))) ?>">Done</a>
