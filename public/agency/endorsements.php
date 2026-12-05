@@ -1251,7 +1251,6 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
         <div><span class="endorsement-step">EDIT RECORD</span><h2><?=e((string)$editingEndorsement['endorsement_number'])?></h2><p>Update the endorsement metadata and complete before/after details.</p></div>
         <span class="endorsement-record-status is-<?=e(strtolower($editStatusValue))?>"><?=e(ucfirst($editStatusValue))?></span>
       </div>
-      <?php if($error):?><div class="alert error"><?=e($error)?></div><?php endif;?>
       <form method="post" action="<?=e(appUrl('/agency/endorsements.php?mode=edit&id='.(int)$editingEndorsement['id']))?>" class="endorsement-edit-form">
         <input type="hidden" name="_csrf" value="<?=e(csrfToken())?>">
         <input type="hidden" name="endorsement_action" value="update">
@@ -1336,7 +1335,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
       </div>
       <div class="table-wrap">
         <table class="endorsement-table has-sticky-actions">
-          <thead><tr><th>Endorsement</th><th>Customer</th><th>Policy</th><th>Change</th><th>Status</th><th>Processed By</th><th>Email</th><th>Date (UTC)</th><th>Details</th><th class="sticky-action-column">Actions</th></tr></thead>
+          <thead><tr><th>Endorsement</th><th>Customer</th><th>Policy</th><th>Change</th><th>Status</th><th>Processed By</th><th>Email</th><th>Date (UTC)</th><th class="sticky-action-column">Actions</th></tr></thead>
           <tbody>
           <?php foreach($endorsementRows as $row):?>
             <?php $decoded=json_decode((string)$row['changes_json'],true);$decoded=is_array($decoded)?$decoded:[];?>
@@ -1349,14 +1348,13 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
               <td><?=e((string)($row['actor_name']??'Deleted user'))?><small class="endorsement-table-sub"><?=e(ucfirst((string)$row['actor_role']))?></small></td>
               <td><span class="endorsement-email-status is-<?=e((string)$row['email_status'])?>"><?=e(str_replace('_',' ',(string)$row['email_status']))?></span><?php if(!empty($row['email_to'])):?><small class="endorsement-table-sub"><?=e($row['email_to'])?></small><?php endif;?></td>
               <td><?=e((string)$row['created_at'])?></td>
-              <td><span class="muted">Record</span></td>
               <td class="sticky-action-column"><div class="endorsement-row-actions">
                 <a class="btn light small-btn endorsement-view-button" href="<?=e(appUrl('/agency/endorsement-view.php?id='.(int)$row['id']))?>">View</a>
                 <a class="btn primary small-btn endorsement-edit-button" href="<?=e(appUrl('/agency/endorsements.php?mode=edit&id='.(int)$row['id']))?>">Edit</a>
               </div></td>
             </tr>
           <?php endforeach;?>
-          <?php if(!$endorsementRows):?><tr><td colspan="10" class="muted endorsement-empty"><?=$staffFilter>0?'No endorsements were processed by the selected staff member.':'No endorsements have been processed yet.'?></td></tr><?php endif;?>
+          <?php if(!$endorsementRows):?><tr><td colspan="9" class="muted endorsement-empty"><?=$staffFilter>0?'No endorsements were processed by the selected staff member.':'No endorsements have been processed yet.'?></td></tr><?php endif;?>
           </tbody>
         </table>
       </div>
