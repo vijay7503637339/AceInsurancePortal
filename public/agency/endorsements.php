@@ -574,24 +574,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $emailError = $recipient === '' ? 'No customer email address is stored for this insured.' : null;
         if ($recipient !== '' && filter_var($recipient,FILTER_VALIDATE_EMAIL)) {
             try {
-                $mailConfig = configFile('mail');
-                $from = trim((string)($mailConfig['from_email'] ?? ''));
-                if (!filter_var($from,FILTER_VALIDATE_EMAIL)) throw new RuntimeException('Configure a valid sender address in config/mail.php.');
-                $fromName = str_replace(["\r","\n"],'',(string)($mailConfig['from_name'] ?? 'Ace Insurance Portal'));
+                // Endorsement notifications use their own mailbox and App Password.
+                // Keep this separate from config/mail.php, which is used for certificates.
+                $mailConfig = configFile('endorsement-mail');
+                $smtpHost = trim((string)($mailConfig['smtp_host'] ?? 'smtp.gmail.com'));
+                $smtpUsername = trim((string)($mailConfig['smtp_username'] ?? ''));
+                $smtpPassword = preg_replace('/\s+/', '', (string)($mailConfig['smtp_password'] ?? '')) ?? '';
+                $smtpPort = (int)($mailConfig['smtp_port'] ?? 587);
+                $smtpEncryption = strtolower(trim((string)($mailConfig['smtp_encryption'] ?? 'tls')));
+                $from = trim((string)($mailConfig['from_email'] ?? $smtpUsername));
+                $fromName = str_replace(["\r","\n"],'',(string)($mailConfig['from_name'] ?? 'ACE Insurance'));
+
+                if ($smtpHost === '' || !filter_var($smtpUsername,FILTER_VALIDATE_EMAIL) || $smtpPassword === '') {
+                    throw new RuntimeException('Configure the Endorsement mailbox SMTP username and App Password in config/endorsement-mail.php.');
+                }
+                if (!filter_var($from,FILTER_VALIDATE_EMAIL) || strcasecmp($from,$smtpUsername) !== 0) {
+                    throw new RuntimeException('The Endorsement sender address must match the authenticated mailbox in config/endorsement-mail.php.');
+                }
+                if ($smtpPort < 1 || $smtpPort > 65535 || !in_array($smtpEncryption,['tls','ssl'],true)) {
+                    throw new RuntimeException('Use valid Endorsement SMTP settings (587/TLS or 465/SSL).');
+                }
+                if (!class_exists(\PHPMailer\PHPMailer\PHPMailer::class)) {
+                    throw new RuntimeException('PHPMailer is not installed. Run composer install --no-dev --optimize-autoloader.');
+                }
+
                 $subject = 'Endorsement Confirmation '.$number;
                 $detailText = $emailDetails ? implode("\n",$emailDetails) : $summary;
                 $body = "Hello ".$customer['legal_name'].",\n\nYour policy endorsement has been processed.\n\nEndorsement: ".$number."\nPolicy Number: ".$policy['policy_number']."\nChange: ".$summary."\n\nChange Details:\n".$detailText."\n\nPlease retain this email for your records. Contact your insurance agency if you have questions.\n\nRegards,\n".$fromName;
-                $headers = "From: ".$fromName." <".$from.">\r\nContent-Type: text/plain; charset=UTF-8\r\nX-Mailer: PHP/".PHP_VERSION;
-                if (mail($recipient,$subject,$body,$headers)) {
+
+                $mailer = new \PHPMailer\PHPMailer\PHPMailer(true);
+                $mailer->isSMTP();
+                $mailer->Host = $smtpHost;
+                $mailer->SMTPAuth = true;
+                $mailer->Username = $smtpUsername;
+                $mailer->Password = $smtpPassword;
+                $mailer->SMTPSecure = $smtpEncryption === 'ssl'
+                    ? \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_SMTPS
+                    : \PHPMailer\PHPMailer\PHPMailer::ENCRYPTION_STARTTLS;
+                $mailer->Port = $smtpPort;
+                $mailer->Timeout = max(10,min(60,(int)($mailConfig['smtp_timeout'] ?? 20)));
+                $mailer->SMTPDebug = 0;
+                $mailer->CharSet = 'UTF-8';
+                $mailer->setFrom($from,$fromName !== '' ? $fromName : 'ACE Insurance');
+                $mailer->addAddress($recipient);
+                $mailer->isHTML(false);
+                $mailer->Subject = $subject;
+                $mailer->Body = $body;
+
+                if ($mailer->send()) {
                     $emailStatus = 'sent';
                     $emailError = null;
                 } else {
                     $emailStatus = 'failed';
-                    $emailError = 'PHP mail() did not accept the message. Check cPanel email delivery / SMTP settings.';
+                    $emailError = 'Google Workspace SMTP did not accept the endorsement email. Check config/endorsement-mail.php.';
                 }
             } catch (Throwable $mailException) {
                 $emailStatus = 'failed';
+                // Do not log or store SMTP credentials. PHPMailer SMTP debug is disabled.
                 $emailError = mb_substr($mailException->getMessage(),0,500);
+                error_log('Endorsement SMTP delivery failed: '.$mailException->getMessage());
             }
         } elseif ($recipient !== '') {
             $emailStatus = 'failed';

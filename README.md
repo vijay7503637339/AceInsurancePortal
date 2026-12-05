@@ -70,3 +70,10 @@ PHP 8.1+ and MySQL foundation for an insurance portal with separate Customer Log
 - Each endorsement stores before/after data, customer/policy, actor and email-delivery status in the endorsements table. An event is also written to the standard Activity Logs.
 - A notification email is attempted using the insured record email, with the customer portal email as a fallback. Status is saved as sent, failed or no_email. Configure config/mail.php and verify outbound mail/SMTP before production.
 - Existing database: run database/migrations/009_endorsements.sql once in phpMyAdmin after pulling. Fresh installs receive the table from database/schema.sql.
+
+
+## Separate Google Workspace mailbox for endorsements
+- Certificate email delivery uses `config/mail.php` and its `certs@aceinsures.com` SMTP profile.
+- Endorsement customer notifications use a separate `config/endorsement-mail.php` file, copied from `config/endorsement-mail.example.php`, with `endorsements@aceinsures.com` SMTP credentials.
+- Configure the Endorsement mailbox with `smtp.gmail.com`, port `587`, `tls` (STARTTLS), and its dedicated Google App Password. The configured From address must match the authenticated SMTP username.
+- Keep both private configuration files on the server only. They are excluded by `.gitignore`; never commit real App Passwords.
