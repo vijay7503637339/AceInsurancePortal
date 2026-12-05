@@ -404,25 +404,17 @@ $vehicles = [];
 $drivers = [];
 $coverages = [];
 if ($selectedPolicy) {
+    // Vehicles are managed at the insured-customer level. The customer dashboard's
+    // "Vehicles on file" list must include every active vehicle for this insured,
+    // even when a vehicle has not yet been linked to the currently selected policy.
     $vehicleQ = db()->prepare(
-        'SELECT v.id, v.vin, v.unit_number, v.vehicle_type, v.make, v.model, v.model_year, v.value_amount, v.coverage_selections
-         FROM policy_vehicles pv
-         INNER JOIN vehicles v ON v.id = pv.vehicle_id
-         WHERE pv.policy_id = :policy_id AND v.insured_id = :insured_id AND v.status = "active"
-         ORDER BY v.id DESC'
+        'SELECT id, vin, unit_number, vehicle_type, make, model, model_year, value_amount, coverage_selections
+         FROM vehicles
+         WHERE insured_id = :insured_id AND status = "active"
+         ORDER BY id DESC'
     );
-    $vehicleQ->execute(['policy_id' => $selectedPolicy['id'], 'insured_id' => $insuredId]);
+    $vehicleQ->execute(['insured_id' => $insuredId]);
     $vehicles = $vehicleQ->fetchAll();
-    if (!$vehicles) {
-        // The current agency form links vehicles to insureds. Until individual policy assignments are made,
-        // show active vehicles owned by this insured.
-        $vehicleQ = db()->prepare(
-            'SELECT id, vin, unit_number, vehicle_type, make, model, model_year, value_amount, coverage_selections
-             FROM vehicles WHERE insured_id = :insured_id AND status = "active" ORDER BY id DESC'
-        );
-        $vehicleQ->execute(['insured_id' => $insuredId]);
-        $vehicles = $vehicleQ->fetchAll();
-    }
 
     // Drivers are managed at the insured-customer level. The customer dashboard's
     // "Drivers on file" list must include every active driver for this insured,
