@@ -11,25 +11,9 @@ $error = null;
 $flash = getFlash();
 $form = $_POST ?: [];
 $pageMode = strtolower(trim((string)($_GET['mode'] ?? 'list')));
-if (!in_array($pageMode, ['list','create','edit'], true)) $pageMode = 'list';
-$editingEndorsement = null;
-$editIdRaw = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
-if ($pageMode === 'edit') {
-    if (!$editIdRaw || $editIdRaw < 1) {
-        http_response_code(404);
-        exit('Endorsement not found.');
-    }
-    $editQuery = db()->prepare('SELECT * FROM endorsements WHERE id = :id LIMIT 1');
-    $editQuery->execute(['id' => (int)$editIdRaw]);
-    $editingEndorsement = $editQuery->fetch() ?: null;
-    if (!$editingEndorsement) {
-        http_response_code(404);
-        exit('Endorsement not found.');
-    }
-}
-$insuredIdRaw = filter_var($_GET['insured_id'] ?? $form['insured_id'] ?? ($editingEndorsement['insured_id'] ?? null), FILTER_VALIDATE_INT);
+if (!in_array($pageMode, ['list','create'], true)) $pageMode = 'list';
+$insuredIdRaw = filter_var($_GET['insured_id'] ?? $form['insured_id'] ?? null, FILTER_VALIDATE_INT);
 $insuredId = ($insuredIdRaw && $insuredIdRaw > 0) ? (int)$insuredIdRaw : 0;
-if ($editingEndorsement) $insuredId = (int)$editingEndorsement['insured_id'];
 
 $customers = db()->query("SELECT id, legal_name, dot_number, email, status FROM insureds WHERE status <> 'inactive' ORDER BY legal_name")->fetchAll();
 $customer = null;
@@ -113,138 +97,92 @@ function endorsementDate($raw, string $label): ?string {
     return $value;
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['endorsement_action'] ?? '') === 'update') {
+if (
+    $_SERVER['REQUEST_METHOD'] === 'POST'
+    && in_array((string)($_POST['endorsement_action'] ?? ''), ['set_status', 'delete'], true)
+) {
     verifyCsrf();
+    $endorsementAction = (string)$_POST['endorsement_action'];
     try {
-        $editId = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
-        if (!$editId || $editId < 1) throw new InvalidArgumentException('Invalid endorsement ID.');
-
-        $recordQuery = db()->prepare('SELECT * FROM endorsements WHERE id = :id LIMIT 1');
-        $recordQuery->execute(['id' => (int)$editId]);
-        $record = $recordQuery->fetch();
-        if (!$record) throw new InvalidArgumentException('Endorsement not found. Refresh the list and try again.');
-
-        $status = strtolower(trim((string)($_POST['endorsement_status'] ?? '')));
-        if (!in_array($status, ['open','closed'], true)) {
-            throw new InvalidArgumentException('Select Open or Closed as the endorsement status.');
+        $recordId = filter_var($_POST['id'] ?? null, FILTER_VALIDATE_INT);
+        if (!$recordId || $recordId < 1) {
+            throw new InvalidArgumentException('Invalid endorsement ID.');
         }
-
-        $category = trim((string)($_POST['category'] ?? ''));
-        $actionType = trim((string)($_POST['action_type'] ?? ''));
-        $allowedActions = [
-            'driver' => ['add','remove'],
-            'vehicle' => ['add','remove','value_update'],
-            'policy' => ['amount_update','coverage_add','coverage_remove','coverage_amount_update']
-        ];
-        if (!isset($allowedActions[$category]) || !in_array($actionType, $allowedActions[$category], true)) {
-            throw new InvalidArgumentException('Select a valid endorsement category and action.');
-        }
-
-        $summary = trim((string)($_POST['summary'] ?? ''));
-        if ($summary === '' || mb_strlen($summary) > 500) {
-            throw new InvalidArgumentException('Enter a summary of up to 500 characters.');
-        }
-
-        $recipient = trim((string)($_POST['email_to'] ?? ''));
-        if ($recipient !== '' && (!filter_var($recipient, FILTER_VALIDATE_EMAIL) || preg_match('/[\r\n]/', $recipient))) {
-            throw new InvalidArgumentException('Enter a valid customer notification email address, or leave it blank.');
-        }
-
-        $policyId = filter_var($_POST['policy_id'] ?? null, FILTER_VALIDATE_INT);
-        if (!$policyId || $policyId < 1) throw new InvalidArgumentException('Select a valid policy.');
-        $policyQuery = db()->prepare(
-            'SELECT id, policy_number, business_line FROM policies
-             WHERE id = :policy_id AND insured_id = :insured_id LIMIT 1'
-        );
-        $policyQuery->execute(['policy_id' => (int)$policyId, 'insured_id' => (int)$record['insured_id']]);
-        $policyRow = $policyQuery->fetch();
-        if (!$policyRow) throw new InvalidArgumentException('The selected policy does not belong to this endorsement customer.');
-
-        $subjectRecordRaw = trim((string)($_POST['subject_record_id'] ?? ''));
-        $subjectRecordId = null;
-        if ($subjectRecordRaw !== '') {
-            $subjectRecordId = filter_var($subjectRecordRaw, FILTER_VALIDATE_INT);
-            if ($subjectRecordId === false || $subjectRecordId < 1) {
-                throw new InvalidArgumentException('Related record ID must be a positive whole number or blank.');
-            }
-            $subjectRecordId = (int)$subjectRecordId;
-        }
-
-        $rawChanges = trim((string)($_POST['changes_json'] ?? ''));
-        if ($rawChanges === '' || strlen($rawChanges) > 60000) {
-            throw new InvalidArgumentException('Enter the endorsement change details as valid JSON (maximum 60 KB).');
-        }
-        try {
-            $changes = json_decode($rawChanges, true, 512, JSON_THROW_ON_ERROR);
-        } catch (JsonException $jsonException) {
-            throw new InvalidArgumentException('Change Details JSON is invalid: '.$jsonException->getMessage());
-        }
-        if (!is_array($changes) || array_is_list($changes)) {
-            throw new InvalidArgumentException('Change Details JSON must be a JSON object.');
-        }
-
-        $insuredQuery = db()->prepare('SELECT id, legal_name, dot_number FROM insureds WHERE id = :id LIMIT 1');
-        $insuredQuery->execute(['id' => (int)$record['insured_id']]);
-        $insuredRow = $insuredQuery->fetch();
-        if (!$insuredRow) throw new InvalidArgumentException('The endorsement customer record could not be found.');
-
-        // Keep the summary, customer, and policy metadata consistent with their editable fields.
-        $changes['summary'] = $summary;
-        $changes['customer'] = array_merge(
-            is_array($changes['customer'] ?? null) ? $changes['customer'] : [],
-            ['id' => (int)$insuredRow['id'], 'name' => (string)$insuredRow['legal_name'], 'dot_number' => (string)$insuredRow['dot_number']]
-        );
-        $changes['policy'] = array_merge(
-            is_array($changes['policy'] ?? null) ? $changes['policy'] : [],
-            ['id' => (int)$policyRow['id'], 'number' => (string)$policyRow['policy_number']]
-        );
-        $changesJson = json_encode($changes, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
 
         $pdo = db();
         $pdo->beginTransaction();
         try {
-            $update = $pdo->prepare(
-                'UPDATE endorsements
-                 SET policy_id = :policy_id,
-                     category = :category,
-                     action_type = :action_type,
-                     subject_type = :subject_type,
-                     subject_record_id = :subject_record_id,
-                     summary = :summary,
-                     changes_json = :changes_json,
-                     status = :status,
-                     email_to = :email_to
-                 WHERE id = :id AND insured_id = :insured_id'
+            $recordQuery = $pdo->prepare(
+                'SELECT id, endorsement_number, status, summary
+                 FROM endorsements
+                 WHERE id = :id
+                 LIMIT 1
+                 FOR UPDATE'
             );
-            $update->execute([
-                'policy_id' => (int)$policyRow['id'],
-                'category' => $category,
-                'action_type' => $actionType,
-                'subject_type' => $category,
-                'subject_record_id' => $subjectRecordId,
-                'summary' => $summary,
-                'changes_json' => $changesJson,
-                'status' => $status,
-                'email_to' => $recipient !== '' ? $recipient : null,
-                'id' => (int)$record['id'],
-                'insured_id' => (int)$record['insured_id']
-            ]);
-            audit('update', 'endorsements', (int)$record['id'], (string)$record['endorsement_number'].' · Updated endorsement details');
+            $recordQuery->execute(['id' => (int)$recordId]);
+            $record = $recordQuery->fetch();
+            if (!$record) {
+                throw new InvalidArgumentException('Endorsement not found. Refresh the list and try again.');
+            }
+
+            if ($endorsementAction === 'set_status') {
+                $newStatus = strtolower(trim((string)($_POST['endorsement_status'] ?? '')));
+                if (!in_array($newStatus, ['open', 'closed'], true)) {
+                    throw new InvalidArgumentException('Select Open or Closed as the endorsement status.');
+                }
+
+                $oldStatus = strtolower((string)($record['status'] ?? 'open'));
+                if (!in_array($oldStatus, ['open', 'closed'], true)) $oldStatus = 'open';
+                if ($newStatus !== $oldStatus) {
+                    $statusUpdate = $pdo->prepare('UPDATE endorsements SET status = :status WHERE id = :id');
+                    $statusUpdate->execute(['status' => $newStatus, 'id' => (int)$record['id']]);
+                    audit(
+                        'update',
+                        'endorsements',
+                        (int)$record['id'],
+                        (string)$record['endorsement_number'].' · Status changed from '.ucfirst($oldStatus).' to '.ucfirst($newStatus)
+                    );
+                }
+            } else {
+                if ((string)($_POST['confirm_delete'] ?? '') !== '1') {
+                    throw new InvalidArgumentException('Confirm that you want to delete this endorsement record.');
+                }
+
+                $delete = $pdo->prepare('DELETE FROM endorsements WHERE id = :id');
+                $delete->execute(['id' => (int)$record['id']]);
+                if ($delete->rowCount() !== 1) {
+                    throw new RuntimeException('The endorsement could not be deleted. Refresh the list and try again.');
+                }
+
+                // Audit log is retained separately from the deleted endorsement row.
+                $auditSummary = (string)$record['endorsement_number'].' · Deleted endorsement history: '.mb_substr((string)$record['summary'], 0, 350);
+                audit('delete', 'endorsements', (int)$record['id'], mb_substr($auditSummary, 0, 500));
+            }
             $pdo->commit();
-        } catch (Throwable $updateException) {
+        } catch (Throwable $actionException) {
             if ($pdo->inTransaction()) $pdo->rollBack();
-            throw $updateException;
+            throw $actionException;
         }
 
-        flash('success', 'Endorsement '.$record['endorsement_number'].' updated. The previous email delivery status was preserved; no new email was sent.');
-        redirect('/agency/endorsements.php');
+        $returnStaffId = filter_var($_POST['return_staff_id'] ?? 0, FILTER_VALIDATE_INT);
+        $returnQuery = ($returnStaffId !== false && $returnStaffId !== null && $returnStaffId > 0)
+            ? '?staff_id='.(int)$returnStaffId
+            : '';
+        if ($endorsementAction === 'delete') {
+            flash('success', 'Endorsement '.$record['endorsement_number'].' deleted from the history. The original policy, driver or vehicle change was not reversed.');
+        } else {
+            $newStatusLabel = ucfirst(strtolower((string)($_POST['endorsement_status'] ?? '')));
+            flash('success', 'Endorsement '.$record['endorsement_number'].' status is now '.$newStatusLabel.'.');
+        }
+        redirect('/agency/endorsements.php'.$returnQuery);
     } catch (Throwable $exception) {
-        error_log('Endorsement update failed: '.$exception->getMessage());
+        error_log('Endorsement action failed: '.$exception->getMessage());
         $error = $exception instanceof RuntimeException || $exception instanceof InvalidArgumentException
             ? $exception->getMessage()
             : 'Could not update this endorsement. Check the server error log.';
     }
-} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+}
+elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrf();
     try {
         if (!$customer) throw new InvalidArgumentException('Select a valid customer first.');
@@ -946,7 +884,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Endorsement Management</title>
-<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261205-1'))?>">
+<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261205-2'))?>">
 <script src="<?=e(appUrl('/assets/amount-format.js'))?>" defer></script>
 <script src="<?=e(appUrl('/assets/us-date-format.js'))?>" defer></script>
 </head>
@@ -974,16 +912,13 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
     <section class="endorsement-hero">
       <div>
         <span class="endorsement-eyebrow">POLICY CHANGE WORKSPACE</span>
-        <h1><?=$pageMode === 'create' ? 'Create Endorsement' : ($pageMode === 'edit' ? 'Edit Endorsement' : 'Endorsement Management')?></h1>
-        <p><?=$pageMode === 'create' ? 'Select a customer and policy, then enter the requested mid-term change.' : ($pageMode === 'edit' ? 'Update the saved endorsement record details.' : 'Review all processed endorsements and filter the list by the Admin or Staff member.')?></p>
+        <h1><?=$pageMode === 'create' ? 'Create Endorsement' : 'Endorsement Management'?></h1>
+        <p><?=$pageMode === 'create' ? 'Select a customer and policy, then enter the requested mid-term change.' : 'Review all processed endorsements and filter the list by the Admin or Staff member.'?></p>
       </div>
       <div class="endorsement-hero-actions">
         <?php if($pageMode === 'list'):?>
           <div class="endorsement-hero-stat"><strong><?=number_format(count($endorsementRows))?></strong><span>Endorsements shown</span></div>
           <a class="btn primary" href="<?=e(appUrl('/agency/endorsements.php?mode=create'))?>">+ Create Endorsement</a>
-        <?php elseif($pageMode === 'edit'):?>
-          <a class="btn light" href="<?=e(appUrl('/agency/endorsement-view.php?id='.(int)$editingEndorsement['id']))?>">← Back to View</a>
-          <a class="btn light" href="<?=e(appUrl('/agency/endorsements.php'))?>">Endorsement List</a>
         <?php else:?>
           <a class="btn light" href="<?=e(appUrl('/agency/endorsements.php'))?>">← Back to Endorsements</a>
         <?php endif;?>
@@ -1321,91 +1256,6 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
       </form>
     <?php endif;?>
 
-    <?php elseif($pageMode === 'edit' && $editingEndorsement):?>
-    <?php
-      $editingChanges = json_decode((string)($editingEndorsement['changes_json'] ?? ''), true);
-      if (!is_array($editingChanges) || array_is_list($editingChanges)) $editingChanges = [];
-      $editingChangesText = json_encode($editingChanges, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) ?: '{}';
-      $editSummaryValue = (string)($_POST['summary'] ?? $editingEndorsement['summary']);
-      $editStatusValue = (string)($_POST['endorsement_status'] ?? $editingEndorsement['status']);
-      $editCategoryValue = (string)($_POST['category'] ?? $editingEndorsement['category']);
-      $editActionValue = (string)($_POST['action_type'] ?? $editingEndorsement['action_type']);
-      $editEmailValue = (string)($_POST['email_to'] ?? $editingEndorsement['email_to'] ?? '');
-      $editPolicyValue = (int)($_POST['policy_id'] ?? $editingEndorsement['policy_id'] ?? 0);
-      $editSubjectRecordValue = (string)($_POST['subject_record_id'] ?? $editingEndorsement['subject_record_id'] ?? '');
-      $editChangesValue = (string)($_POST['changes_json'] ?? $editingChangesText);
-      $editActionOptions = [
-        'driver' => ['add'=>'Add Driver','remove'=>'Remove Driver'],
-        'vehicle' => ['add'=>'Add Vehicle','remove'=>'Remove Vehicle','value_update'=>'Update Vehicle Value'],
-        'policy' => ['amount_update'=>'Update Policy Amount','coverage_add'=>'Add Coverage','coverage_remove'=>'Remove Coverage','coverage_amount_update'=>'Update Coverage Amount']
-      ];
-    ?>
-    <section class="panel endorsement-edit-panel">
-      <div class="endorsement-section-heading">
-        <div><span class="endorsement-step">EDIT RECORD</span><h2><?=e((string)$editingEndorsement['endorsement_number'])?></h2><p>Update the endorsement metadata and complete before/after details.</p></div>
-        <span class="endorsement-record-status is-<?=e(strtolower($editStatusValue))?>"><?=e(ucfirst($editStatusValue))?></span>
-      </div>
-      <form method="post" action="<?=e(appUrl('/agency/endorsements.php?mode=edit&id='.(int)$editingEndorsement['id']))?>" class="endorsement-edit-form">
-        <input type="hidden" name="_csrf" value="<?=e(csrfToken())?>">
-        <input type="hidden" name="endorsement_action" value="update">
-        <input type="hidden" name="id" value="<?=(int)$editingEndorsement['id']?>">
-        <div class="endorsement-edit-grid">
-          <label>Endorsement Number
-            <input type="text" value="<?=e((string)$editingEndorsement['endorsement_number'])?>" readonly>
-          </label>
-          <label>Customer
-            <input type="text" value="<?=e((string)($customer['legal_name'] ?? ''))?>" readonly>
-          </label>
-          <label>Policy
-            <select name="policy_id" required>
-              <?php foreach($policies as $policyOption):?>
-                <option value="<?=(int)$policyOption['id']?>" <?=$editPolicyValue===(int)$policyOption['id']?'selected':''?>><?=e((string)$policyOption['policy_number'].' · '.((string)($policyOption['business_line']??'Policy')))?></option>
-              <?php endforeach;?>
-            </select>
-          </label>
-          <label>Endorsement Status
-            <select name="endorsement_status" required>
-              <option value="open" <?=$editStatusValue==='open'?'selected':''?>>Open</option>
-              <option value="closed" <?=$editStatusValue==='closed'?'selected':''?>>Closed</option>
-            </select>
-          </label>
-          <label>Category
-            <select name="category" id="endorsement-edit-category" required>
-              <?php foreach($categoryLabels as $categoryKey=>$categoryLabel):?>
-                <option value="<?=e($categoryKey)?>" <?=$editCategoryValue===$categoryKey?'selected':''?>><?=e($categoryLabel)?></option>
-              <?php endforeach;?>
-            </select>
-          </label>
-          <label>Action Type
-            <select name="action_type" id="endorsement-edit-action" required>
-              <?php foreach(($editActionOptions[$editCategoryValue] ?? []) as $actionKey=>$actionLabel):?>
-                <option value="<?=e($actionKey)?>" <?=$editActionValue===$actionKey?'selected':''?>><?=e($actionLabel)?></option>
-              <?php endforeach;?>
-            </select>
-          </label>
-          <label>Customer Notification Email
-            <input type="email" name="email_to" maxlength="254" value="<?=e($editEmailValue)?>" placeholder="customer@example.com">
-            <small>Changing this address does not resend the previous notification. The saved delivery status remains historical.</small>
-          </label>
-          <label>Related Record ID
-            <input type="number" name="subject_record_id" min="1" step="1" value="<?=e($editSubjectRecordValue)?>" placeholder="Optional">
-          </label>
-          <label class="endorsement-edit-wide">Summary
-            <textarea name="summary" rows="3" maxlength="500" required><?=e($editSummaryValue)?></textarea>
-            <small>Up to 500 characters. This summary appears in the endorsement list and email/detail record.</small>
-          </label>
-          <label class="endorsement-edit-wide">Change Details (JSON)
-            <textarea name="changes_json" rows="18" spellcheck="false" required><?=e($editChangesValue)?></textarea>
-            <small>Edit the saved before/after/detail JSON here. Keep valid JSON. Customer and policy identifiers are synchronized from the selected record and policy when saved.</small>
-          </label>
-        </div>
-        <div class="endorsement-edit-warning">This edits the endorsement history record only. It does not reverse or re-apply the original driver, vehicle or policy changes, and it does not send another notification email.</div>
-        <div class="endorsement-form-actions">
-          <button class="btn primary" type="submit">Save Changes</button>
-          <a class="btn light" href="<?=e(appUrl('/agency/endorsement-view.php?id='.(int)$editingEndorsement['id']))?>">Cancel</a>
-        </div>
-      </form>
-    </section>
     <?php else:?>
     <section class="panel endorsement-history-panel">
       <div class="endorsement-section-heading endorsement-history-heading">
@@ -1438,13 +1288,36 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
               <td><?=e($row['legal_name'])?><small class="endorsement-table-sub">DOT <?=e($row['dot_number'])?></small></td>
               <td><?=e((string)($row['policy_number']??'—'))?></td>
               <td><span class="endorsement-category-pill"><?=e(ucfirst((string)$row['category']))?></span><small class="endorsement-table-sub"><?=e($row['summary'])?></small></td>
-              <td><span class="endorsement-record-status is-<?=e(strtolower((string)($row['status']??'open')))?>"><?=e(ucfirst((string)($row['status']??'open')))?></span></td>
+              <td>
+                <?php $rowStatus = strtolower((string)($row['status'] ?? 'open')); if (!in_array($rowStatus, ['open','closed'], true)) $rowStatus = 'open'; ?>
+                <div class="endorsement-status-cell">
+                  <span class="endorsement-record-status is-<?=e($rowStatus)?>"><?=e(ucfirst($rowStatus))?></span>
+                  <form method="post" action="<?=e(appUrl('/agency/endorsements.php'))?>" class="endorsement-status-form">
+                    <input type="hidden" name="_csrf" value="<?=e(csrfToken())?>">
+                    <input type="hidden" name="endorsement_action" value="set_status">
+                    <input type="hidden" name="id" value="<?=(int)$row['id']?>">
+                    <input type="hidden" name="return_staff_id" value="<?=$staffFilter?>">
+                    <select name="endorsement_status" aria-label="Change status for <?=e((string)$row['endorsement_number'])?>">
+                      <option value="open" <?=$rowStatus === 'open' ? 'selected' : ''?>>Open</option>
+                      <option value="closed" <?=$rowStatus === 'closed' ? 'selected' : ''?>>Closed</option>
+                    </select>
+                    <button class="btn light small-btn" type="submit">Save</button>
+                  </form>
+                </div>
+              </td>
               <td><?=e((string)($row['actor_name']??'Deleted user'))?><small class="endorsement-table-sub"><?=e(ucfirst((string)$row['actor_role']))?></small></td>
               <td><span class="endorsement-email-status is-<?=e((string)$row['email_status'])?>"><?=e(str_replace('_',' ',(string)$row['email_status']))?></span><?php if(!empty($row['email_to'])):?><small class="endorsement-table-sub"><?=e($row['email_to'])?></small><?php endif;?></td>
               <td><?=e((string)$row['created_at'])?></td>
               <td class="sticky-action-column"><div class="endorsement-row-actions">
                 <a class="btn light small-btn endorsement-view-button" href="<?=e(appUrl('/agency/endorsement-view.php?id='.(int)$row['id']))?>">View</a>
-                <a class="btn primary small-btn endorsement-edit-button" href="<?=e(appUrl('/agency/endorsements.php?mode=edit&id='.(int)$row['id']))?>">Edit</a>
+                <form method="post" action="<?=e(appUrl('/agency/endorsements.php'))?>" class="endorsement-delete-form" onsubmit="return confirm('Delete this endorsement history record? This action cannot be undone and will not reverse the original policy, driver or vehicle change.');">
+                  <input type="hidden" name="_csrf" value="<?=e(csrfToken())?>">
+                  <input type="hidden" name="endorsement_action" value="delete">
+                  <input type="hidden" name="id" value="<?=(int)$row['id']?>">
+                  <input type="hidden" name="return_staff_id" value="<?=$staffFilter?>">
+                  <input type="hidden" name="confirm_delete" value="1">
+                  <button class="btn light small-btn endorsement-delete-button" type="submit">Delete</button>
+                </form>
               </div></td>
             </tr>
           <?php endforeach;?>
@@ -1458,25 +1331,6 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
 </div>
 <script>
 (function () {
-  const editCategory = document.getElementById('endorsement-edit-category');
-  const editAction = document.getElementById('endorsement-edit-action');
-  if (editCategory && editAction) {
-    const choices = {
-      driver: {add:'Add Driver', remove:'Remove Driver'},
-      vehicle: {add:'Add Vehicle', remove:'Remove Vehicle', value_update:'Update Vehicle Value'},
-      policy: {amount_update:'Update Policy Amount', coverage_add:'Add Coverage', coverage_remove:'Remove Coverage', coverage_amount_update:'Update Coverage Amount'}
-    };
-    const selected = editAction.value;
-    const populate = function (preserve) {
-      const options = choices[editCategory.value] || {};
-      editAction.replaceChildren(new Option('Select action...', ''));
-      Object.entries(options).forEach(([value, label]) => editAction.add(new Option(label, value)));
-      if (preserve && options[preserve]) editAction.value = preserve;
-    };
-    editCategory.addEventListener('change', () => populate(''));
-    populate(selected);
-  }
-
   const form = document.getElementById('endorsement-form');
   if (!form) return;
   const categories = Array.from(form.querySelectorAll('input[name="category"]'));
