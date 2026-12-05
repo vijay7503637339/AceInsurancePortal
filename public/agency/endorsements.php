@@ -181,8 +181,7 @@ if (
             ? $exception->getMessage()
             : 'Could not update this endorsement. Check the server error log.';
     }
-}
-elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST') {
     verifyCsrf();
     try {
         if (!$customer) throw new InvalidArgumentException('Select a valid customer first.');
