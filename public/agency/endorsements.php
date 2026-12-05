@@ -745,9 +745,102 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['endorsement_action
                     throw new RuntimeException('PHPMailer is not installed. Run composer install --no-dev --optimize-autoloader.');
                 }
 
-                $subject = 'Endorsement Confirmation '.$number;
-                $detailText = $emailDetails ? implode("\n",$emailDetails) : $summary;
-                $body = "Hello ".$customer['legal_name'].",\n\nYour policy endorsement has been processed.\n\nEndorsement: ".$number."\nPolicy Number: ".$policy['policy_number']."\nChange: ".$summary."\n\nChange Details:\n".$detailText."\n\nPlease retain this email for your records. Contact your insurance agency if you have questions.\n\nRegards,\n".$fromName;
+                $subject = 'Policy Endorsement Processed - '.$number;
+                $escapeEmail = static fn(string $value): string => htmlspecialchars($value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
+                $categoryLabel = ucwords(str_replace(['_', '-'], ' ', $category));
+                $actionLabel = ucwords(str_replace(['_', '-'], ' ', $actionType));
+                $changeTypeLabel = trim($categoryLabel.' · '.$actionLabel, " ·");
+                $customerName = (string)($customer['legal_name'] ?? 'Customer');
+                $policyNumber = (string)($policy['policy_number'] ?? 'Not provided');
+                $dotNumber = trim((string)($customer['dot_number'] ?? ''));
+
+                // Plain-text fallback is retained for email clients that do not render HTML.
+                $body = "Hello ".$customerName.",\n\nYour policy endorsement has been processed successfully.\n\n"
+                    ."ENDORSEMENT DETAILS\n"
+                    ."Endorsement Number: ".$number."\n"
+                    ."Policy Number: ".$policyNumber."\n"
+                    ."Customer: ".$customerName."\n"
+                    .($dotNumber !== '' ? "DOT Number: ".$dotNumber."\n" : '')
+                    ."Change Type: ".$changeTypeLabel."\n\n"
+                    ."CHANGE SUMMARY\n".$summary."\n\n"
+                    .($emailDetails ? "ADDITIONAL CHANGE DETAILS\n".implode("\n",$emailDetails)."\n\n" : '')
+                    ."Please retain this email for your records. Contact your insurance agency if you have any questions.\n\n"
+                    ."Regards,\n".$fromName."\nACE Insurance";
+
+                $metaRows = [
+                    'Endorsement Number' => $number,
+                    'Policy Number' => $policyNumber,
+                    'Customer' => $customerName,
+                    'Change Type' => $changeTypeLabel
+                ];
+                if ($dotNumber !== '') $metaRows['DOT Number'] = $dotNumber;
+
+                $metaRowsHtml = '';
+                foreach ($metaRows as $label => $value) {
+                    $metaRowsHtml .= '<tr>'
+                        .'<td style="width:38%;padding:10px 12px;border-bottom:1px solid #e8edf4;color:#718198;font-size:12px;font-weight:700;">'.$escapeEmail((string)$label).'</td>'
+                        .'<td style="padding:10px 12px;border-bottom:1px solid #e8edf4;color:#253956;font-size:13px;font-weight:700;line-height:1.5;">'.$escapeEmail((string)$value).'</td>'
+                        .'</tr>';
+                }
+
+                $detailRowsHtml = '';
+                foreach ($emailDetails as $detailLine) {
+                    $separator = strpos((string)$detailLine, ':');
+                    if ($separator !== false) {
+                        $detailLabel = trim(substr((string)$detailLine, 0, $separator));
+                        $detailValue = trim(substr((string)$detailLine, $separator + 1));
+                    } else {
+                        $detailLabel = 'Detail';
+                        $detailValue = (string)$detailLine;
+                    }
+                    $detailRowsHtml .= '<tr>'
+                        .'<td style="width:38%;padding:9px 12px;border-bottom:1px solid #e8edf4;color:#718198;font-size:12px;font-weight:700;">'.$escapeEmail($detailLabel).'</td>'
+                        .'<td style="padding:9px 12px;border-bottom:1px solid #e8edf4;color:#253956;font-size:13px;line-height:1.5;">'.$escapeEmail($detailValue).'</td>'
+                        .'</tr>';
+                }
+
+                $additionalDetailsHtml = $detailRowsHtml !== ''
+                    ? '<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 22px;border:1px solid #e3eaf3;border-radius:10px;background:#ffffff;">'
+                        .'<tr><td colspan="2" style="padding:14px 12px 6px;color:#718198;font-size:10px;font-weight:800;letter-spacing:1.2px;">ADDITIONAL CHANGE DETAILS</td></tr>'
+                        .$detailRowsHtml
+                        .'</table>'
+                    : '';
+
+                $html = '<!doctype html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"></head>'
+                    .'<body style="margin:0;padding:24px 10px;background:#f2f5fa;font-family:Arial,Helvetica,sans-serif;color:#26364d;">'
+                    .'<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">Your ACE Insurance policy endorsement has been processed successfully.</div>'
+                    .'<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border-collapse:collapse;">'
+                    .'<tr><td align="center" style="padding:0 8px;">'
+                    .'<table role="presentation" cellpadding="0" cellspacing="0" width="640" style="width:100%;max-width:640px;margin:0 auto;background:#ffffff;border:1px solid #e1e8f1;border-radius:14px;overflow:hidden;">'
+                    .'<tr><td style="padding:25px 30px;background:#122747;color:#ffffff;">'
+                    .'<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
+                    .'<td style="width:46px;height:46px;border-radius:12px;background:#ffffff;color:#1d5fe8;text-align:center;vertical-align:middle;font-size:25px;font-weight:800;">A</td>'
+                    .'<td style="padding-left:12px;"><div style="font-size:19px;line-height:1.2;font-weight:800;letter-spacing:1px;">ACE INSURANCE</div><div style="margin-top:4px;color:#c6d5ea;font-size:10px;letter-spacing:2px;">POLICY SERVICES</div></td>'
+                    .'</tr></table></td></tr>'
+                    .'<tr><td style="padding:30px;">'
+                    .'<div style="color:#1d5fe8;font-size:10px;font-weight:800;letter-spacing:1.6px;">POLICY ENDORSEMENT</div>'
+                    .'<h1 style="margin:8px 0 12px;color:#172b49;font-size:24px;line-height:1.3;">Endorsement processed</h1>'
+                    .'<p style="margin:0 0 20px;color:#52637a;font-size:14px;line-height:1.7;">Hello <strong style="color:#1b2e4c;">'.$escapeEmail($customerName).'</strong>, your policy endorsement has been processed successfully.</p>'
+                    .'<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 22px;border:1px solid #bfe8d1;border-radius:10px;background:#effaf4;">'
+                    .'<tr><td style="width:48px;padding:14px 0 14px 16px;color:#16834a;font-size:24px;font-weight:800;vertical-align:middle;">&#10003;</td>'
+                    .'<td style="padding:14px 16px 14px 8px;"><div style="color:#176b40;font-size:14px;font-weight:800;">Successfully processed</div><div style="margin-top:4px;color:#47745b;font-size:12px;line-height:1.5;">Your endorsement confirmation is ready for your records.</div></td></tr></table>'
+                    .'<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 22px;border:1px solid #e3eaf3;border-radius:10px;background:#f8fafd;">'
+                    .'<tr><td colspan="2" style="padding:15px 12px 5px;color:#718198;font-size:10px;font-weight:800;letter-spacing:1.2px;">ENDORSEMENT OVERVIEW</td></tr>'
+                    .$metaRowsHtml
+                    .'</table>'
+                    .'<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 22px;border:1px solid #dce7fb;border-left:4px solid #1d5fe8;border-radius:10px;background:#f7faff;">'
+                    .'<tr><td style="padding:16px 18px;">'
+                    .'<div style="margin-bottom:9px;color:#1d5fe8;font-size:10px;font-weight:800;letter-spacing:1.2px;">CHANGE SUMMARY</div>'
+                    .'<div style="color:#293d5a;font-size:13px;line-height:1.75;">'.nl2br($escapeEmail($summary), false).'</div>'
+                    .'</td></tr></table>'
+                    .$additionalDetailsHtml
+                    .'<p style="margin:0 0 7px;color:#52637a;font-size:13px;line-height:1.7;">Please retain this email for your records. Contact your insurance agency if you have any questions about this change.</p>'
+                    .'<p style="margin:18px 0 0;color:#52637a;font-size:13px;">Best regards,</p>'
+                    .'<p style="margin:4px 0 0;color:#172b49;font-size:14px;font-weight:800;">'.$escapeEmail($fromName !== '' ? $fromName : 'ACE Insurance').'</p>'
+                    .'<p style="margin:4px 0 0;color:#52637a;font-size:12px;">ACE Insurance</p>'
+                    .'</td></tr>'
+                    .'<tr><td style="padding:15px 30px;background:#f8fafd;border-top:1px solid #e8edf4;color:#8794a7;font-size:10px;line-height:1.6;">This is an automated policy endorsement notification from ACE Insurance. Please keep it for your records.</td></tr>'
+                    .'</table></td></tr></table></body></html>';
 
                 $mailer = new \PHPMailer\PHPMailer\PHPMailer(true);
                 $mailer->isSMTP();
@@ -764,9 +857,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && (string)($_POST['endorsement_action
                 $mailer->CharSet = 'UTF-8';
                 $mailer->setFrom($from,$fromName !== '' ? $fromName : 'ACE Insurance');
                 $mailer->addAddress($recipient);
-                $mailer->isHTML(false);
+                $mailer->isHTML(true);
                 $mailer->Subject = $subject;
-                $mailer->Body = $body;
+                $mailer->Body = $html;
+                $mailer->AltBody = $body;
 
                 if ($mailer->send()) {
                     $emailStatus = 'sent';
