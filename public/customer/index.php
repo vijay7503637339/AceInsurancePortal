@@ -789,7 +789,7 @@ $flash = getFlash();
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Customer Portal · Ace Insurance</title>
-<link rel="stylesheet" href="<?= customerText(appUrl('/assets/app.css?v=20261205-4')) ?>">
+<link rel="stylesheet" href="<?= customerText(appUrl('/assets/app.css?v=20261205-5')) ?>">
 </head>
 <body class="customer-portal">
 <header class="topbar customer-topbar">

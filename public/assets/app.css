@@ -1360,6 +1360,7 @@
 }
 .detail-total dd{color:#1d3e6a;font-size:14px}
 .policy-bottom-grid{
+    grid-template-columns:minmax(0,1fr);
     gap:18px;
     margin-bottom:18px;
 }
