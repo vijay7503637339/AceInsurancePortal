@@ -41,7 +41,7 @@ if ($insuredId > 0) {
         $q->execute(['insured_id' => $insuredId]);
         $vehicles = $q->fetchAll();
 
-        $policyIdRaw = filter_var($_GET['policy_id'] ?? $form['policy_id'] ?? ($editingEndorsement['policy_id'] ?? null), FILTER_VALIDATE_INT);
+        $policyIdRaw = filter_var($_GET['policy_id'] ?? $form['policy_id'] ?? null, FILTER_VALIDATE_INT);
         $policyId = ($policyIdRaw && $policyIdRaw > 0) ? (int)$policyIdRaw : 0;
         foreach ($policies as $row) {
             if ((int)$row['id'] === $policyId) {
