@@ -91,6 +91,16 @@ final class CertificatePdf
         $cglLimits = is_array($cglData['limits'] ?? null) ? $cglData['limits'] : [];
         $physicalDamageData = is_array($coverage['physical_damage'] ?? null) ? $coverage['physical_damage'] : [];
         $motorTruckCargoData = is_array($coverage['motor_truck_cargo'] ?? null) ? $coverage['motor_truck_cargo'] : [];
+        $autoData = is_array($coverage['automobile_liability'] ?? null) ? $coverage['automobile_liability'] : [];
+        $autoSelected = in_array('automobile_liability', $insuranceTypes, true);
+        $autoPolicyNumber = trim((string)($autoData['policy_number'] ?? ''));
+        $autoEffectiveDate = $autoData['effective_date'] ?? null;
+        $autoExpirationDate = $autoData['expiration_date'] ?? null;
+        if ($autoSelected) {
+            if ($autoPolicyNumber === '') $autoPolicyNumber = trim((string)($policy['policy_number'] ?? ''));
+            if (!$autoEffectiveDate) $autoEffectiveDate = $policy['effective_date'] ?? null;
+            if (!$autoExpirationDate) $autoExpirationDate = $policy['expiration_date'] ?? null;
+        }
         $insurers = [];
         foreach (range('A', 'F') as $letter) {
             $field = 'insurer_' . strtolower($letter);
@@ -130,9 +140,9 @@ final class CertificatePdf
             'insurers' => $insurers,
             'certificate_number' => trim((string)($policy['certificate_number'] ?? '')),
             'revision_number' => trim((string)($policy['revision_number'] ?? '')),
-            'policy_number' => trim((string)($policy['policy_number'] ?? '')),
-            'effective_date' => self::dateValue($policy['effective_date'] ?? null),
-            'expiration_date' => self::dateValue($policy['expiration_date'] ?? null),
+            'policy_number' => $autoSelected ? $autoPolicyNumber : '',
+            'effective_date' => $autoSelected ? self::dateValue($autoEffectiveDate) : '',
+            'expiration_date' => $autoSelected ? self::dateValue($autoExpirationDate) : '',
             'combined_single_limit' => self::formatLimit(array_key_exists('combined_single_limit', $coverage) ? trim((string)$coverage['combined_single_limit']) : self::findCoverageValue($coverage, ['combined_single', 'combined_single_limit_each_accident'])),
             'operations' => implode("\n", $operationsLines),
             'certificate_holder' => $holderText,

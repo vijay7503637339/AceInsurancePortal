@@ -154,17 +154,15 @@ foreach ($policies as $policy) {
             : [];
 
         $coveragePolicyNumber = trim((string)($typeData['policy_number'] ?? ''));
-        if ($coveragePolicyNumber === '') {
+        if ($coverageType === 'automobile_liability' && $coveragePolicyNumber === '') {
             $coveragePolicyNumber = trim((string)($policy['policy_number'] ?? ''));
         }
 
         $coverageEffectiveDate = trim((string)($typeData['effective_date'] ?? ''));
-        if ($coverageEffectiveDate === '') {
-            $coverageEffectiveDate = trim((string)($policy['effective_date'] ?? ''));
-        }
         $coverageExpirationDate = trim((string)($typeData['expiration_date'] ?? ''));
-        if ($coverageExpirationDate === '') {
-            $coverageExpirationDate = trim((string)($policy['expiration_date'] ?? ''));
+        if ($coverageType === 'automobile_liability') {
+            if ($coverageEffectiveDate === '') $coverageEffectiveDate = trim((string)($policy['effective_date'] ?? ''));
+            if ($coverageExpirationDate === '') $coverageExpirationDate = trim((string)($policy['expiration_date'] ?? ''));
         }
 
         $carrierLetters = is_array($coverageRoot['insurance_carriers'] ?? null) ? $coverageRoot['insurance_carriers'] : [];

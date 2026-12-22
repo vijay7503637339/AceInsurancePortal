@@ -23,7 +23,7 @@ try {
   ],
   'automobile_liability'=>[
    'label'=>'Automobile Liability',
-   'data_key'=>null,
+   'data_key'=>'automobile_liability',
    'start_key'=>'effective_date',
    'end_key'=>'expiration_date'
   ],
@@ -48,7 +48,7 @@ try {
           i.legal_name,i.dot_number,i.email,i.phone
    FROM policies p
    INNER JOIN insureds i ON i.id=p.insured_id
-   ORDER BY i.legal_name ASC,p.policy_number ASC"
+   ORDER BY i.legal_name ASC,p.id ASC"
  );
  $policyRows=$q->fetchAll();
  foreach($policyRows as $policy) {
@@ -64,13 +64,13 @@ try {
   foreach($coverageDefinitions as $typeKey=>$definition) {
    if(!in_array($typeKey,$selectedTypes,true)) continue;
 
-   if($definition['data_key']===null) {
-    // Automobile Liability has its own dates in the main policy fields.
-    $coverageDates=$policy;
-   } else {
-    $coverageDates=is_array($coverageData[$definition['data_key']]??null)
-     ? $coverageData[$definition['data_key']]
-     : [];
+   $coverageDates=is_array($coverageData[$definition['data_key']]??null)
+    ? $coverageData[$definition['data_key']]
+    : [];
+   // Backward compatibility for legacy Automobile Liability rows.
+   if($typeKey==='automobile_liability') {
+    if(trim((string)($coverageDates['effective_date']??''))==='') $coverageDates['effective_date']=$policy['effective_date']??'';
+    if(trim((string)($coverageDates['expiration_date']??''))==='') $coverageDates['expiration_date']=$policy['expiration_date']??'';
    }
 
    $rawStart=trim((string)($coverageDates[$definition['start_key']]??''));
@@ -101,7 +101,7 @@ try {
     'policy_id'=>(int)$policy['id'],
     'legal_name'=>(string)$policy['legal_name'],
     'dot_number'=>(string)$policy['dot_number'],
-    'policy_number'=>(string)$policy['policy_number'],
+    'policy_number'=>(string)(trim((string)($coverageDates['policy_number']??''))!==''?$coverageDates['policy_number']:($typeKey==='automobile_liability'?($policy['policy_number']??''):'')),
     'coverage_type'=>$definition['label'],
     'carrier_name'=>$carrierName,
     'status'=>$coverageStatus,

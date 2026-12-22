@@ -16,9 +16,10 @@ final class CabCardPdf
         require_once $autoload;
         if (!$vehicles) throw new RuntimeException('No vehicle records were supplied for this cab card.');
 
+        $autoPolicy = self::automobilePolicyDetails($policy);
         $pdf = new \FPDF('L', 'mm', 'Letter');
         $pdf->SetCreator('Ace Insurance Portal');
-        $pdf->SetTitle('Insurance Identification Card - ' . (string)($policy['policy_number'] ?? ''));
+        $pdf->SetTitle('Insurance Identification Card - ' . $autoPolicy['policy_number']);
         $pdf->SetMargins(0, 0, 0);
         $pdf->SetAutoPageBreak(false);
 
@@ -31,7 +32,7 @@ final class CabCardPdf
         if (!is_string($binary) || !str_starts_with($binary, '%PDF-')) {
             throw new RuntimeException('Cab card generation did not return a valid PDF.');
         }
-        $safePolicy = preg_replace('/[^A-Za-z0-9_-]+/', '-', (string)($policy['policy_number'] ?? 'policy')) ?: 'policy';
+        $safePolicy = preg_replace('/[^A-Za-z0-9_-]+/', '-', $autoPolicy['policy_number'] !== '' ? $autoPolicy['policy_number'] : 'record-' . (string)($policy['id'] ?? 'policy')) ?: 'policy';
         $filename = 'cab-cards-' . trim($safePolicy, '-') . '.pdf';
         header('Content-Type: application/pdf');
         header('X-Content-Type-Options: nosniff');
@@ -41,14 +42,31 @@ final class CabCardPdf
         exit;
     }
 
+    private static function automobilePolicyDetails(array $policy): array
+    {
+        $coverage = $policy['coverage_data'] ?? [];
+        if (is_string($coverage)) {
+            $decoded = json_decode($coverage, true);
+            $coverage = is_array($decoded) ? $decoded : [];
+        }
+        if (!is_array($coverage)) $coverage = [];
+        $auto = is_array($coverage['automobile_liability'] ?? null) ? $coverage['automobile_liability'] : [];
+        return [
+            'policy_number' => trim((string)($auto['policy_number'] ?? $policy['policy_number'] ?? '')),
+            'effective_date' => $auto['effective_date'] ?? ($policy['effective_date'] ?? null),
+            'expiration_date' => $auto['expiration_date'] ?? ($policy['expiration_date'] ?? null),
+        ];
+    }
+
     private static function drawCard(\FPDF $pdf, array $vehicle, array $policy, array $insured, array $agencyConfig): void
     {
+        $autoPolicy = self::automobilePolicyDetails($policy);
         $x = 14.0;
         $y = 10.0;
         $w = 251.0;
         $h = 195.0;
         $right = $x + $w;
-        $policyNumber = trim((string)($policy['policy_number'] ?? ''));
+        $policyNumber = $autoPolicy['policy_number'];
         $carrier = trim((string)($policy['insurer_a_name'] ?? ''));
         if ($carrier === '') $carrier = trim((string)($policy['carrier_name'] ?? ''));
         $state = strtoupper(trim((string)($insured['state'] ?? '')));
@@ -106,8 +124,8 @@ final class CabCardPdf
 
         // Policy period.
         self::field($pdf, 'POLICY NUMBER', $policyNumber, $x + 5, $y + 38, 55);
-        self::field($pdf, 'EFFECTIVE DATE', self::dateValue($policy['effective_date'] ?? null), $x + 68, $y + 38, 52);
-        self::field($pdf, 'EXPIRATION DATE', self::dateValue($policy['expiration_date'] ?? null), $x + 132, $y + 38, 55);
+        self::field($pdf, 'EFFECTIVE DATE', self::dateValue($autoPolicy['effective_date']), $x + 68, $y + 38, 52);
+        self::field($pdf, 'EXPIRATION DATE', self::dateValue($autoPolicy['expiration_date']), $x + 132, $y + 38, 55);
         $pdf->Line($x + 5, $y + 55, $right - 5, $y + 55);
 
         // Vehicle identity.
