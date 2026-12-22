@@ -2044,3 +2044,20 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
     .policy-table-panel .customer-coverage-table th.customer-coverage-heading{min-width:108px;padding:10px 7px;font-size:9px}
     .policy-table-panel .customer-coverage-table td.customer-coverage-indicator{min-width:78px;padding:9px 7px}
 }
+
+/* Policies list: preserve readable insurer columns and let the table scroll horizontally. */
+.policies-table-wrap{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-gutter:stable}
+.policies-table{width:max-content;min-width:100%;table-layout:auto}
+.policies-table th,.policies-table td{box-sizing:border-box}
+.policies-table th:nth-child(1),.policies-table td:nth-child(1){min-width:64px}
+.policies-table th:nth-child(2),.policies-table td:nth-child(2){min-width:190px}
+.policies-table th:nth-child(3),.policies-table td:nth-child(3){min-width:210px}
+.policies-table th:nth-child(4),.policies-table td:nth-child(4){min-width:125px}
+.policies-table th:nth-child(5),.policies-table td:nth-child(5){min-width:210px}
+.policies-table th:nth-child(6),.policies-table td:nth-child(6){min-width:125px}
+.policies-table .sticky-action-column{min-width:142px;max-width:142px}
+@media(max-width:700px){
+ .policies-table-wrap{margin-right:-4px}
+ .policies-table th,.policies-table td{padding:10px 11px}
+}
+
