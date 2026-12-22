@@ -66,6 +66,27 @@ unset($policy);
 $money = static fn($value): string => $value === null || $value === '' || !is_numeric($value) ? '—' : '$' . number_format((float)$value, 2, '.', ',');
 $date = static function ($value): string { if ($value === null || $value === '') return '—'; $time = strtotime((string)$value); return $time === false ? (string)$value : date('M j, Y', $time); };
 $display = static function ($value): string { if ($value === null || $value === '') return '—'; if (is_bool($value)) return $value ? 'Yes' : 'No'; return is_scalar($value) ? (string)$value : '—'; };
+$hasDisplayValue = static function ($value): bool {
+    if ($value === null) return false;
+    if (is_string($value)) return trim($value) !== '';
+    if (is_array($value)) return $value !== [];
+    return true;
+};
+$cleanDetailTree = null;
+$cleanDetailTree = static function ($data) use (&$cleanDetailTree, $hasDisplayValue): array {
+    if (!is_array($data)) return [];
+    $clean = [];
+    foreach ($data as $key => $value) {
+        if (is_array($value)) {
+            $value = $cleanDetailTree($value);
+            if (!$value) continue;
+        } elseif (!$hasDisplayValue($value)) {
+            continue;
+        }
+        $clean[$key] = $value;
+    }
+    return array_is_list($data) ? array_values($clean) : $clean;
+};
 $label = static fn(string $key): string => ucwords(str_replace('_', ' ', $key));
 $coverageLabelMap = [
  'commercial_general_liability'=>'Commercial General Liability','automobile_liability'=>'Automobile Liability',
@@ -190,6 +211,9 @@ foreach ($policies as $policy) {
             $coverageDetailTree = $coverageRoot;
         }
 
+        // Remove empty saved values so the details panel never shows blank labels.
+        $coverageDetailTree = $cleanDetailTree($coverageDetailTree);
+
         $policyCoverageEntries[] = [
             'policy' => $policy,
             'coverage_type' => $coverageType,
@@ -259,25 +283,33 @@ $activePolicyCoverageCount = count(array_filter(
 <div class="insured-detail-section-heading"><div><span class="insured-detail-eyebrow">INSURANCE</span><h2>Policies</h2></div><span class="count-pill"><?=$policyCoverageCount?> total</span></div>
 <?php if($policyCoverageEntries):foreach($policyCoverageEntries as $coverageEntry):$policy=$coverageEntry['policy'];?>
 <article class="panel insured-detail-policy-card">
-<header class="insured-detail-policy-header"><div><span class="insured-detail-eyebrow"><?=e($coverageEntry['coverage_label'])?></span><h3><?=e($coverageEntry['policy_number']!==''?$coverageEntry['policy_number']:'Policy number not added')?></h3><p><?=e($coverageEntry['coverage_label'])?><?=trim((string)($policy['business_line']??''))!==''?' · '.e((string)$policy['business_line']):''?></p></div><div class="insured-detail-policy-actions"><span class="status-pill <?=strtolower((string)$policy['status'])==='active'?'is-active':'is-inactive'?>"><?=e(ucfirst((string)$policy['status']))?></span><a class="btn light small-btn" href="<?=e(appUrl('/agency/crud.php?entity=policies&action=edit&id='.(int)$policy['id']))?>">Edit Policy</a></div></header>
+<header class="insured-detail-policy-header"><div><span class="insured-detail-eyebrow"><?=e($coverageEntry['coverage_label'])?></span><?php if($hasDisplayValue($coverageEntry['policy_number'])):?><h3><?=e($coverageEntry['policy_number'])?></h3><?php endif;?><p><?=e($coverageEntry['coverage_label'])?><?=trim((string)($policy['business_line']??''))!==''?' · '.e((string)$policy['business_line']):''?></p></div><div class="insured-detail-policy-actions"><span class="status-pill <?=strtolower((string)$policy['status'])==='active'?'is-active':'is-inactive'?>"><?=e(ucfirst((string)$policy['status']))?></span><a class="btn light small-btn" href="<?=e(appUrl('/agency/crud.php?entity=policies&action=edit&id='.(int)$policy['id']))?>">Edit Policy</a></div></header>
 <div class="insured-detail-info-grid insured-detail-policy-grid">
-<div class="insured-detail-info-item"><span>Insurance Carrier</span><strong><?=e($display($coverageEntry['carrier_name']))?></strong></div>
-<div class="insured-detail-info-item"><span>NAIC</span><strong><?=e($display($coverageEntry['carrier_naic']))?></strong></div>
-<?php foreach(['Broker Name'=>'broker_name','Finance Company'=>'finance_company'] as $fieldLabel=>$field):?>
-<div class="insured-detail-info-item"><span><?=e($fieldLabel)?></span><strong><?=e($display($policy[$field]??null))?></strong></div>
-<?php endforeach;?>
+<?php if($hasDisplayValue($coverageEntry['carrier_name'])):?>
+<div class="insured-detail-info-item"><span>Insurance Carrier</span><strong><?=e($coverageEntry['carrier_name'])?></strong></div>
+<?php endif;?>
+<?php if($hasDisplayValue($coverageEntry['carrier_naic'])):?>
+<div class="insured-detail-info-item"><span>NAIC</span><strong><?=e($coverageEntry['carrier_naic'])?></strong></div>
+<?php endif;?>
+<?php foreach(['Broker Name'=>'broker_name','Finance Company'=>'finance_company'] as $fieldLabel=>$field):$fieldValue=$policy[$field]??null;if($hasDisplayValue($fieldValue)):?>
+<div class="insured-detail-info-item"><span><?=e($fieldLabel)?></span><strong><?=e($display($fieldValue))?></strong></div>
+<?php endif;endforeach;?>
+<?php if($hasDisplayValue($coverageEntry['effective_date'])):?>
 <div class="insured-detail-info-item"><span>Effective Date</span><strong><?=e($date($coverageEntry['effective_date']))?></strong></div>
+<?php endif;?>
+<?php if($hasDisplayValue($coverageEntry['expiration_date'])):?>
 <div class="insured-detail-info-item"><span>Expiration Date</span><strong><?=e($date($coverageEntry['expiration_date']))?></strong></div>
-<?php foreach(['Written Premium'=>'written_premium','Estimated Fee'=>'estimated_fee','Estimated Tax'=>'estimated_tax','Total Premium'=>'total_premium'] as $fieldLabel=>$field):?>
-<div class="insured-detail-info-item"><span>Package <?=e($fieldLabel)?></span><strong><?=$money($policy[$field]??null)?></strong></div>
-<?php endforeach;?>
-<?php foreach(['Certificate Number'=>'certificate_number','Revision Number'=>'revision_number','Notes'=>'notes'] as $fieldLabel=>$field):?>
-<div class="insured-detail-info-item"><span><?=e($fieldLabel)?></span><strong><?=e($display($policy[$field]??null))?></strong></div>
-<?php endforeach;?>
+<?php endif;?>
+<?php foreach(['Written Premium'=>'written_premium','Estimated Fee'=>'estimated_fee','Estimated Tax'=>'estimated_tax','Total Premium'=>'total_premium'] as $fieldLabel=>$field):$fieldValue=$policy[$field]??null;if($fieldValue!==null&&$fieldValue!==''&&is_numeric($fieldValue)):?>
+<div class="insured-detail-info-item"><span>Package <?=e($fieldLabel)?></span><strong><?=$money($fieldValue)?></strong></div>
+<?php endif;endforeach;?>
+<?php foreach(['Certificate Number'=>'certificate_number','Revision Number'=>'revision_number','Notes'=>'notes'] as $fieldLabel=>$field):$fieldValue=$policy[$field]??null;if($hasDisplayValue($fieldValue)):?>
+<div class="insured-detail-info-item"><span><?=e($fieldLabel)?></span><strong><?=e($display($fieldValue))?></strong></div>
+<?php endif;endforeach;?>
 </div>
 <?php if($coverageEntry['detail_tree']):?>
 <div class="insured-detail-subsection"><div class="insured-detail-section-heading"><h4><?=e($coverageEntry['coverage_label'])?> Details</h4></div>
-<details class="insured-detail-coverage-details"><summary>View coverage options, limits and saved details</summary><?=$renderTree($coverageEntry['detail_tree'])?></details>
+<details class="insured-detail-coverage-details" open><summary>View coverage options, limits and saved details</summary><?=$renderTree($coverageEntry['detail_tree'])?></details>
 </div>
 <?php endif;?>
 
