@@ -20,7 +20,7 @@ if (!$insuredId || $insuredId < 1) {
 
 try {
     $statement = db()->prepare(
-        'SELECT id, policy_number,
+        'SELECT id, coverage_data,
                 insurer_a_name, insurer_a_naic,
                 insurer_b_name, insurer_b_naic,
                 insurer_c_name, insurer_c_naic,
@@ -35,7 +35,20 @@ try {
     $policies = $statement->fetchAll();
 
     $carriers = [];
+    $coverageLabels = [
+        'commercial_general_liability'=>'CGL',
+        'automobile_liability'=>'Auto Liability',
+        'physical_damage'=>'Physical Damage',
+        'motor_truck_cargo'=>'Motor Truck Cargo',
+        'umbrella_liability'=>'Umbrella',
+        'excess_liability'=>'Excess',
+        'workers_compensation_employers_liability'=>'Workers Comp'
+    ];
     foreach ($policies as $policy) {
+        $coverageData = json_decode((string)($policy['coverage_data'] ?? ''), true);
+        $coverageData = is_array($coverageData) ? $coverageData : [];
+        $selectedTypes = is_array($coverageData['insurance_types'] ?? null) ? $coverageData['insurance_types'] : [];
+        $carrierMap = is_array($coverageData['insurance_carriers'] ?? null) ? $coverageData['insurance_carriers'] : [];
         foreach (range('A', 'F') as $letter) {
             $suffix = strtolower($letter);
             $name = trim((string)($policy['insurer_' . $suffix . '_name'] ?? ''));
@@ -44,11 +57,15 @@ try {
             }
 
             $naic = trim((string)($policy['insurer_' . $suffix . '_naic'] ?? ''));
-            $policyNumber = trim((string)($policy['policy_number'] ?? ''));
-            $label = 'Insurer ' . $letter . ' · ' . $name;
-            if ($policyNumber !== '') {
-                $label .= ' · Policy #' . $policyNumber;
+            $linkedCoverages = [];
+            foreach ($selectedTypes as $coverageType) {
+                $coverageType = (string)$coverageType;
+                if (strtoupper((string)($carrierMap[$coverageType] ?? 'A')) === $letter && isset($coverageLabels[$coverageType])) {
+                    $linkedCoverages[] = $coverageLabels[$coverageType];
+                }
             }
+            $label = 'Insurer ' . $letter . ' · ' . $name . ' · Policy Record #' . (int)$policy['id'];
+            if ($linkedCoverages) $label .= ' · ' . implode(', ', $linkedCoverages);
             if ($naic !== '') {
                 $label .= ' · NAIC ' . $naic;
             }
@@ -56,7 +73,7 @@ try {
             $carriers[] = [
                 'key' => (int)$policy['id'] . ':' . $letter,
                 'policy_id' => (int)$policy['id'],
-                'policy_number' => $policyNumber,
+                'policy_number' => '',
                 'letter' => $letter,
                 'name' => $name,
                 'naic' => $naic,
