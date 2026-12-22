@@ -2052,29 +2052,30 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
 .policies-table th,.policies-table td{box-sizing:border-box;white-space:normal;vertical-align:middle}
 .policies-table th:nth-child(1),.policies-table td:nth-child(1){width:60px;min-width:60px}
 .policies-table th:nth-child(2),.policies-table td:nth-child(2){width:180px;min-width:180px}
-.policies-table th:nth-child(3),.policies-table td:nth-child(3){width:190px;min-width:190px}
-.policies-table th:nth-child(4),.policies-table td:nth-child(4),
-.policies-table th:nth-child(6),.policies-table td:nth-child(6),
-.policies-table th:nth-child(8),.policies-table td:nth-child(8),
-.policies-table th:nth-child(10),.policies-table td:nth-child(10),
-.policies-table th:nth-child(12),.policies-table td:nth-child(12),
-.policies-table th:nth-child(14),.policies-table td:nth-child(14){width:190px;min-width:190px;overflow-wrap:anywhere;word-break:normal}
+/* Current order: S No, Insured Customer, Policy Status, then policy and insurer fields. */
+.policies-table th:nth-child(3),.policies-table td:nth-child(3){width:110px;min-width:110px;white-space:nowrap}
+.policies-table th:nth-child(4),.policies-table td:nth-child(4){width:190px;min-width:190px;overflow-wrap:anywhere;word-break:normal}
 .policies-table th:nth-child(5),.policies-table td:nth-child(5),
 .policies-table th:nth-child(7),.policies-table td:nth-child(7),
 .policies-table th:nth-child(9),.policies-table td:nth-child(9),
 .policies-table th:nth-child(11),.policies-table td:nth-child(11),
 .policies-table th:nth-child(13),.policies-table td:nth-child(13),
-.policies-table th:nth-child(15),.policies-table td:nth-child(15){width:115px;min-width:115px;white-space:nowrap}
-.policies-table th:nth-child(16),.policies-table td:nth-child(16),
+.policies-table th:nth-child(15),.policies-table td:nth-child(15){width:190px;min-width:190px;overflow-wrap:anywhere;word-break:normal}
+.policies-table th:nth-child(6),.policies-table td:nth-child(6),
+.policies-table th:nth-child(8),.policies-table td:nth-child(8),
+.policies-table th:nth-child(10),.policies-table td:nth-child(10),
+.policies-table th:nth-child(12),.policies-table td:nth-child(12),
+.policies-table th:nth-child(14),.policies-table td:nth-child(14),
+.policies-table th:nth-child(16),.policies-table td:nth-child(16){width:115px;min-width:115px;white-space:nowrap}
 .policies-table th:nth-child(17),.policies-table td:nth-child(17),
-.policies-table th:nth-child(18),.policies-table td:nth-child(18){width:160px;min-width:160px;overflow-wrap:anywhere}
-.policies-table th:nth-child(19),.policies-table td:nth-child(19),
-.policies-table th:nth-child(20),.policies-table td:nth-child(20){width:130px;min-width:130px;white-space:nowrap}
-.policies-table th:nth-child(21),.policies-table td:nth-child(21),
+.policies-table th:nth-child(18),.policies-table td:nth-child(18),
+.policies-table th:nth-child(19),.policies-table td:nth-child(19){width:160px;min-width:160px;overflow-wrap:anywhere}
+.policies-table th:nth-child(20),.policies-table td:nth-child(20),
+.policies-table th:nth-child(21),.policies-table td:nth-child(21){width:130px;min-width:130px;white-space:nowrap}
 .policies-table th:nth-child(22),.policies-table td:nth-child(22),
 .policies-table th:nth-child(23),.policies-table td:nth-child(23),
-.policies-table th:nth-child(24),.policies-table td:nth-child(24){width:140px;min-width:140px;white-space:nowrap}
-.policies-table th:nth-child(25),.policies-table td:nth-child(25){width:110px;min-width:110px}
+.policies-table th:nth-child(24),.policies-table td:nth-child(24),
+.policies-table th:nth-child(25),.policies-table td:nth-child(25){width:140px;min-width:140px;white-space:nowrap}
 .policies-table .sticky-action-column{position:sticky;right:0;z-index:3;width:142px;min-width:142px;max-width:142px;background:#fff;box-shadow:-9px 0 14px rgba(22,43,74,.08);border-left:1px solid #e1e9f3;background-clip:padding-box}
 .policies-table thead .sticky-action-column{z-index:5;background:#f1f7fe}
 .policies-table tbody tr:hover .sticky-action-column{background:#fafcff}
