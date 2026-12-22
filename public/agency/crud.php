@@ -282,6 +282,10 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
   ? (is_array($editing['insurance_carriers']??null)?$editing['insurance_carriers']:[])
   : (is_array($policyCoverage['insurance_carriers']??null)?$policyCoverage['insurance_carriers']:[]);
  $combinedSingleLimit=array_key_exists('combined_single_limit_present',$editing)?(string)($editing['combined_single_limit']??''):(string)($policyCoverage['combined_single_limit']??'');
+ $automobileLiabilityData=is_array($policyCoverage['automobile_liability']??null)?$policyCoverage['automobile_liability']:[];
+ $automobileLiabilityPolicyNumber=(string)($editing['automobile_liability_policy_number']??$automobileLiabilityData['policy_number']??$editing['policy_number']??'');
+ $automobileLiabilityEffectiveDate=(string)($editing['automobile_liability_effective_date']??$automobileLiabilityData['effective_date']??$editing['effective_date']??'');
+ $automobileLiabilityExpirationDate=(string)($editing['automobile_liability_expiration_date']??$automobileLiabilityData['expiration_date']??$editing['expiration_date']??'');
 
  $cglData=is_array($policyCoverage['commercial_general_liability']??null)?$policyCoverage['commercial_general_liability']:[];
  $cglLimits=is_array($cglData['limits']??null)?$cglData['limits']:[];
@@ -412,14 +416,14 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
     </div>
    <?php elseif($typeKey==='automobile_liability'):?>
     <div class="acord-fields-grid acord-policy-fields acord-auto-policy-fields">
-     <label>Policy Number *
-      <input type="text" name="policy_number" value="<?=e((string)($editing['policy_number']??''))?>" maxlength="100" required>
+     <label>Policy Number
+      <input data-coverage-detail type="text" name="automobile_liability_policy_number" value="<?=e($automobileLiabilityPolicyNumber)?>" maxlength="100" placeholder="Automobile Liability policy number">
      </label>
-     <label>Effective Date
-      <input type="date" name="effective_date" value="<?=e((string)($editing['effective_date']??''))?>">
+     <label>Policy Start Date
+      <input data-coverage-detail type="date" name="automobile_liability_effective_date" value="<?=e($automobileLiabilityEffectiveDate)?>">
      </label>
-     <label>Expiration Date
-      <input type="date" name="expiration_date" value="<?=e((string)($editing['expiration_date']??''))?>">
+     <label>Policy End Date
+      <input data-coverage-detail type="date" name="automobile_liability_expiration_date" value="<?=e($automobileLiabilityExpirationDate)?>">
      </label>
     </div>
     <label class="acord-limit-field">Combined Single Limit (Each Accident)

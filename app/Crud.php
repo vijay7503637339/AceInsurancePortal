@@ -58,7 +58,7 @@ final class Crud {
  public const ENTITIES=[
  'insureds'=>['label'=>'Insured Customers','table'=>'insureds','fields'=>['legal_name'=>['Legal Name','text',true],'status'=>['DOT Status','select:active,inactive',true],'dba_name'=>['DBA Name','text',false],'dot_number'=>['DOT Number','text',true],'email'=>['Email','email',false],'phone'=>['Phone','text',false],'address_line1'=>['Address','text',false],'city'=>['City','text',false],'state'=>['State','text',false],'postal_code'=>['ZIP','text',false]]],
  'vehicles'=>['label'=>'Vehicles','table'=>'vehicles','fields'=>['insured_id'=>['Insured Customer','insured_select',true],'vin'=>['VIN','text',true],'unit_number'=>['Unit Number','text',false],'vehicle_type'=>['Vehicle Type','text',false],'make'=>['Make','text',true],'model'=>['Model','text',false],'model_year'=>['Model Year','number',true],'value_amount'=>['Value','decimal',false],'status'=>['Status','select:active,inactive',true]]],
- 'policies'=>['label'=>'Policies','table'=>'policies','fields'=>['insured_id'=>['Insured Customer','insured_select',true],'policy_number'=>['Policy Number','text',true],'insurer_a_name'=>['Insurer A — Company Name','text',false],'insurer_a_naic'=>['Insurer A — NAIC Number','text',false],'insurer_b_name'=>['Insurer B — Company Name','text',false],'insurer_b_naic'=>['Insurer B — NAIC Number','text',false],'insurer_c_name'=>['Insurer C — Company Name','text',false],'insurer_c_naic'=>['Insurer C — NAIC Number','text',false],'insurer_d_name'=>['Insurer D — Company Name','text',false],'insurer_d_naic'=>['Insurer D — NAIC Number','text',false],'insurer_e_name'=>['Insurer E — Company Name','text',false],'insurer_e_naic'=>['Insurer E — NAIC Number','text',false],'insurer_f_name'=>['Insurer F — Company Name','text',false],'insurer_f_naic'=>['Insurer F — NAIC Number','text',false],'business_line'=>['Business Line','text',false],'broker_name'=>['Broker','text',false],'finance_company'=>['Finance Company','text',false],'effective_date'=>['Effective Date','date',false],'expiration_date'=>['Expiration Date','date',false],'written_premium'=>['Written Premium','decimal',false],'estimated_fee'=>['Estimated Fee','decimal',false],'estimated_tax'=>['Estimated Tax','decimal',false],'total_premium'=>['Total Premium','decimal',false],'status'=>['Status','select:draft,active,expired,cancelled',true]]],
+ 'policies'=>['label'=>'Policies','table'=>'policies','fields'=>['insured_id'=>['Insured Customer','insured_select',true],'insurer_a_name'=>['Insurer A — Company Name','text',false],'insurer_a_naic'=>['Insurer A — NAIC Number','text',false],'insurer_b_name'=>['Insurer B — Company Name','text',false],'insurer_b_naic'=>['Insurer B — NAIC Number','text',false],'insurer_c_name'=>['Insurer C — Company Name','text',false],'insurer_c_naic'=>['Insurer C — NAIC Number','text',false],'insurer_d_name'=>['Insurer D — Company Name','text',false],'insurer_d_naic'=>['Insurer D — NAIC Number','text',false],'insurer_e_name'=>['Insurer E — Company Name','text',false],'insurer_e_naic'=>['Insurer E — NAIC Number','text',false],'insurer_f_name'=>['Insurer F — Company Name','text',false],'insurer_f_naic'=>['Insurer F — NAIC Number','text',false],'business_line'=>['Business Line','text',false],'broker_name'=>['Broker','text',false],'finance_company'=>['Finance Company','text',false],'written_premium'=>['Written Premium','decimal',false],'estimated_fee'=>['Estimated Fee','decimal',false],'estimated_tax'=>['Estimated Tax','decimal',false],'total_premium'=>['Total Premium','decimal',false],'status'=>['Status','select:draft,active,expired,cancelled',true]]],
  'drivers'=>['label'=>'Drivers','table'=>'drivers','fields'=>['insured_id'=>['Insured Customer','insured_select',true],'full_name'=>['Driver Name','text',true],'license_number'=>['License Number','text',false],'license_state'=>['License State','license_state',false],'date_of_birth'=>['Date of Birth','date',false],'is_excluded'=>['Excluded','select:0,1',true],'status'=>['Status','select:active,inactive',true]]]
  ];
  public static function entity(string $key):array { if(!isset(self::ENTITIES[$key])) throw new \InvalidArgumentException('Unknown entity'); return self::ENTITIES[$key]; }
@@ -99,12 +99,10 @@ final class Crud {
   if($key==='policies') {
    $data['carrier_name']=$data['insurer_a_name']??null;
    $coverage=[];
-   if($id!==null) {
-    $existing=self::find($key,$id);
-    if($existing&&is_string($existing['coverage_data']??null)&&$existing['coverage_data']!=='') {
-     $decoded=json_decode((string)$existing['coverage_data'],true);
-     if(is_array($decoded)) $coverage=$decoded;
-    }
+   $existingPolicy=$id!==null?self::find($key,$id):null;
+   if($existingPolicy&&is_string($existingPolicy['coverage_data']??null)&&$existingPolicy['coverage_data']!=='') {
+    $decoded=json_decode((string)$existingPolicy['coverage_data'],true);
+    if(is_array($decoded)) $coverage=$decoded;
    }
    if(array_key_exists('insurance_types_present',$input)) {
     $allowedTypes=['commercial_general_liability','automobile_liability','physical_damage','motor_truck_cargo','umbrella_liability','excess_liability','workers_compensation_employers_liability'];
@@ -190,13 +188,22 @@ final class Crud {
     return $status;
    };
 
-   // Store Auto Liability's own status and dates inside coverage_data as well.
-   // The parent policy columns are retained for older integrations and PDFs.
+   // Automobile Liability owns its own policy number and policy period.
+   // Parent policy columns are now legacy-only and are never required for new records.
    if(in_array('automobile_liability',$coverage['insurance_types']??[],true)) {
     $autoData=is_array($coverage['automobile_liability']??null)?$coverage['automobile_liability']:[];
-    $autoData['policy_number']=mb_substr(trim((string)($data['policy_number']??'')),0,100);
-    $autoData['effective_date']=$cleanCoverageDate($data['effective_date']??'', 'Automobile Liability start date');
-    $autoData['expiration_date']=$cleanCoverageDate($data['expiration_date']??'', 'Automobile Liability end date');
+    $autoPolicyNumber=array_key_exists('automobile_liability_policy_number',$input)
+     ? $input['automobile_liability_policy_number']
+     : ($autoData['policy_number']??($input['policy_number']??($existingPolicy['policy_number']??'')));
+    $autoEffectiveDate=array_key_exists('automobile_liability_effective_date',$input)
+     ? $input['automobile_liability_effective_date']
+     : ($autoData['effective_date']??($input['effective_date']??($existingPolicy['effective_date']??'')));
+    $autoExpirationDate=array_key_exists('automobile_liability_expiration_date',$input)
+     ? $input['automobile_liability_expiration_date']
+     : ($autoData['expiration_date']??($input['expiration_date']??($existingPolicy['expiration_date']??'')));
+    $autoData['policy_number']=mb_substr(trim((string)$autoPolicyNumber),0,100);
+    $autoData['effective_date']=$cleanCoverageDate($autoEffectiveDate,'Automobile Liability start date');
+    $autoData['expiration_date']=$cleanCoverageDate($autoExpirationDate,'Automobile Liability end date');
     $autoData['status']=$manualCoverageStatus('automobile_liability');
     $coverage['automobile_liability']=$autoData;
    }

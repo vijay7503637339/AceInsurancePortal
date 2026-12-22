@@ -77,3 +77,12 @@ PHP 8.1+ and MySQL foundation for an insurance portal with separate Customer Log
 - Endorsement customer notifications use a separate `config/endorsement-mail.php` file, copied from `config/endorsement-mail.example.php`, with `endorsements@aceinsures.com` SMTP credentials.
 - Configure the Endorsement mailbox with `smtp.gmail.com`, port `587`, `tls` (STARTTLS), and its dedicated Google App Password. The configured From address must match the authenticated SMTP username.
 - Keep both private configuration files on the server only. They are excluded by `.gitignore`; never commit real App Passwords.
+
+
+### Coverage-specific policy numbers (Migration 013)
+
+Policy numbers are stored against each selected coverage inside `policies.coverage_data`. The parent `policies.policy_number` column is now legacy-only and nullable; new policy records do not require a parent policy number. Automobile Liability policy number and dates are entered and saved in `coverage_data.automobile_liability`, independently from Commercial General Liability, Physical Damage and Motor Truck Cargo.
+
+For an existing installation, run `database/migrations/013_coverage_specific_policy_numbers.sql` once in phpMyAdmin (select the application database first). The migration makes the legacy parent column nullable and copies legacy parent policy number / period values into Automobile Liability only when that coverage is selected and its own value is blank. It deliberately preserves the old parent-column values for rollback/reference. The UNIQUE index is retained; MySQL allows multiple NULL values in a UNIQUE index.
+
+Fresh installations get the nullable legacy column from `database/schema.sql`.

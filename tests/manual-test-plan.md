@@ -14,3 +14,15 @@
 - In Claims Management, add a claim with Truck Trailer VIN and Driver Name; confirm both values save and appear when editing the claim.
 - Edit the Truck Trailer VIN and Driver Name; confirm the new values persist and both changes appear in claim change history.
 - Search Claims by Truck Trailer VIN and Driver Name.
+
+
+## Coverage-specific policy numbers
+
+- Add a policy with only Motor Truck Cargo selected, leave Automobile Liability unselected, save successfully without a parent Policy Number.
+- Add a policy with only Physical Damage selected and save successfully without a parent Policy Number.
+- Add a policy with Automobile Liability selected and enter its own optional Policy Number, Start Date and End Date.
+- Add a policy with multiple coverages and confirm each coverage's Policy Number and dates remain independent after save and edit.
+- Edit an existing legacy policy and confirm its Automobile Liability number/period is prefilled after migration; save without changing it and confirm no data is lost.
+- Confirm Policy List does not display the legacy parent Policy Number column; coverage status badges continue to show selected coverages and status.
+- Run Migration 013 against a copy of the production database first; confirm only Automobile Liability rows receive legacy parent number/date values and non-Automobile coverages are unchanged.
+- Confirm Customer Coverage Cards, Admin Insured View, expiring-coverage dashboard, certificates, cab cards, finance links and endorsement records use coverage-specific values or a Policy Record ID, not the legacy parent number.
