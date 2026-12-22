@@ -4,6 +4,7 @@ require dirname(__DIR__,2).'/app/bootstrap.php';
 use AcePortal\Auth;
 use AcePortal\CertificatePdf;
 use AcePortal\CoverageSelection;
+use AcePortal\PolicyCoverageStatus;
 
 $u = Auth::requireRoles(['customer']);
 $insuredId = (int)($u['insured_id'] ?? 0);
@@ -123,7 +124,6 @@ function customerCoverageCards(array $policy): array
     $types = is_array($decoded['insurance_types'] ?? null) ? $decoded['insurance_types'] : [];
     $carriers = is_array($decoded['insurance_carriers'] ?? null) ? $decoded['insurance_carriers'] : [];
     $savedOptions = is_array($decoded['coverage_options'] ?? null) ? $decoded['coverage_options'] : [];
-    $today = date('Y-m-d');
     $cards = [];
 
     foreach (array_values(array_unique(array_map('strval', $types))) as $type) {
@@ -182,20 +182,19 @@ function customerCoverageCards(array $policy): array
             $carrierName = trim((string)($policy['carrier_name'] ?? ''));
         }
 
-        if ($startDate !== '' && $endDate !== '') {
-            if ($endDate < $today) { $status = 'Expired'; $statusClass = 'is-expired'; }
-            elseif ($startDate > $today) { $status = 'Upcoming'; $statusClass = 'is-upcoming'; }
-            else { $status = 'Active'; $statusClass = 'is-active'; }
-        } else {
-            $status = 'Dates not added';
-            $statusClass = 'is-incomplete';
-        }
+        $status = PolicyCoverageStatus::forCoverage(
+            $decoded,
+            $type,
+            $policy['expiration_date'] ?? null
+        );
+        $statusLabel = ucfirst($status);
+        $statusClass = PolicyCoverageStatus::cssClass($status);
 
         $cards[] = [
             'key' => $type, 'symbol' => $symbols[$type] ?? 'IN',
             'name' => $labels[$type], 'policy_number' => $policyNumber,
             'start_date' => $startDate, 'end_date' => $endDate,
-            'status' => $status, 'status_class' => $statusClass,
+            'status' => $statusLabel, 'status_class' => $statusClass,
             'carrier' => $carrierName, 'highlights' => $highlights,
             'options' => array_values(array_unique($options)),
             'details' => $details, 'description' => $description,
@@ -789,7 +788,7 @@ $flash = getFlash();
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Customer Portal · Ace Insurance</title>
-<link rel="stylesheet" href="<?= customerText(appUrl('/assets/app.css?v=20261205-5')) ?>">
+<link rel="stylesheet" href="<?= customerText(appUrl('/assets/app.css?v=20261222-2')) ?>">
 </head>
 <body class="customer-portal">
 <header class="topbar customer-topbar">

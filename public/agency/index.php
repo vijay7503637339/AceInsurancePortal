@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__,2).'/app/bootstrap.php';
 use AcePortal\Auth;
+use AcePortal\PolicyCoverageStatus;
 $user=Auth::requireRoles(['admin','staff']);
 $safeCount=static function(string $sql):int{try{return (int)db()->query($sql)->fetchColumn();}catch(\Throwable $e){error_log('Dashboard count query failed: '.$e->getMessage());return 0;}};
 $counts=[];foreach(['insureds'=>'Insured Customers','vehicles'=>'Vehicles','policies'=>'Policies','drivers'=>'Drivers'] as $table=>$label)$counts[$label]=(int)db()->query('SELECT COUNT(*) FROM '.$table)->fetchColumn();
@@ -41,13 +42,12 @@ try {
  ];
 
  $q=db()->query(
-  "SELECT p.id,p.policy_number,p.effective_date,p.expiration_date,p.status,
+  "SELECT p.id,p.policy_number,p.effective_date,p.expiration_date,
           p.carrier_name,p.insurer_a_name,p.insurer_b_name,p.insurer_c_name,
           p.insurer_d_name,p.insurer_e_name,p.insurer_f_name,p.coverage_data,
           i.legal_name,i.dot_number,i.email,i.phone
    FROM policies p
    INNER JOIN insureds i ON i.id=p.insured_id
-   WHERE LOWER(COALESCE(p.status,'')) <> 'cancelled'
    ORDER BY i.legal_name ASC,p.policy_number ASC"
  );
  $policyRows=$q->fetchAll();
@@ -80,6 +80,8 @@ try {
    $endDate=\DateTimeImmutable::createFromFormat('!Y-m-d',$rawEnd,new \DateTimeZone('Asia/Kolkata'));
    if(!$endDate||$endDate->format('Y-m-d')!==$rawEnd) continue;
    if($endDate<$today||$endDate>$lastDay) continue;
+   $coverageStatus=PolicyCoverageStatus::forCoverage($coverageData,$typeKey,$policy['expiration_date']??null);
+   if($coverageStatus==='cancelled') continue;
 
    $startDate=null;
    if($rawStart!=='') {
@@ -102,7 +104,7 @@ try {
     'policy_number'=>(string)$policy['policy_number'],
     'coverage_type'=>$definition['label'],
     'carrier_name'=>$carrierName,
-    'status'=>(string)($policy['status']??''),
+    'status'=>$coverageStatus,
     'start_date'=>$startDate?$startDate->format('Y-m-d'):'',
     'expiration_date'=>$endDate->format('Y-m-d'),
     'days_remaining'=>(int)$today->diff($endDate)->format('%a'),
@@ -132,7 +134,7 @@ $recordModules=[
  ['label'=>'Policies','description'=>'Manage insurance policies and coverage.','count'=>$counts['Policies'],'url'=>'/agency/crud.php?entity=policies','symbol'=>'PL'],
  ['label'=>'Drivers','description'=>'Maintain drivers and licence details.','count'=>$counts['Drivers'],'url'=>'/agency/crud.php?entity=drivers','symbol'=>'DR']
 ];
-?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agency Dashboard</title><link rel="stylesheet" href="<?=e(appUrl('/assets/app.css'))?>"></head><body><header class="topbar"><div><strong>ACE Insurance</strong><span>Agency Portal</span></div><div><?=e($user['full_name'])?> · <?=e($user['role'])?> <a class="btn light small-btn" href="<?=e(appUrl('/agency/change-password.php'))?>">Change Password</a><a class="btn light small-btn" href="<?=e(appUrl('/logout.php'))?>">Logout</a></div></header><div class="layout"><aside class="sidebar"><a class="selected" href="<?=e(appUrl('/agency/index.php'))?>">Dashboard</a><a href="<?=e(appUrl('/agency/finance.php'))?>">Finance Billing Manage</a><a href="<?=e(appUrl('/agency/claims.php'))?>">Claims Management</a><a href="<?=e(appUrl('/agency/endorsements.php'))?>">Endorsements</a><?php foreach(['insureds'=>'Insured Customers','vehicles'=>'Vehicles','policies'=>'Policies','drivers'=>'Drivers'] as $k=>$label):?><a href="<?=e(appUrl('/agency/crud.php?entity='.$k))?>"><?=e($label)?></a><?php endforeach;?><?php if($user['role']==='admin'):?><a href="<?=e(appUrl('/agency/own-company.php'))?>">Own Company</a><a href="<?=e(appUrl('/agency/staff.php'))?>">Staff Accounts</a><a href="<?=e(appUrl('/agency/audit-logs.php'))?>">Activity Logs</a><?php endif;?></aside><main class="main dashboard-main">
+?><!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Agency Dashboard</title><link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261222-2'))?>"></head><body><header class="topbar"><div><strong>ACE Insurance</strong><span>Agency Portal</span></div><div><?=e($user['full_name'])?> · <?=e($user['role'])?> <a class="btn light small-btn" href="<?=e(appUrl('/agency/change-password.php'))?>">Change Password</a><a class="btn light small-btn" href="<?=e(appUrl('/logout.php'))?>">Logout</a></div></header><div class="layout"><aside class="sidebar"><a class="selected" href="<?=e(appUrl('/agency/index.php'))?>">Dashboard</a><a href="<?=e(appUrl('/agency/finance.php'))?>">Finance Billing Manage</a><a href="<?=e(appUrl('/agency/claims.php'))?>">Claims Management</a><a href="<?=e(appUrl('/agency/endorsements.php'))?>">Endorsements</a><?php foreach(['insureds'=>'Insured Customers','vehicles'=>'Vehicles','policies'=>'Policies','drivers'=>'Drivers'] as $k=>$label):?><a href="<?=e(appUrl('/agency/crud.php?entity='.$k))?>"><?=e($label)?></a><?php endforeach;?><?php if($user['role']==='admin'):?><a href="<?=e(appUrl('/agency/own-company.php'))?>">Own Company</a><a href="<?=e(appUrl('/agency/staff.php'))?>">Staff Accounts</a><a href="<?=e(appUrl('/agency/audit-logs.php'))?>">Activity Logs</a><?php endif;?></aside><main class="main dashboard-main">
 <section class="dashboard-welcome"><div><span class="dashboard-eyebrow">AGENCY OVERVIEW</span><h1>Welcome back, <?=e($user['full_name'])?></h1><p>Manage finance billing, insurance claims and core policy records from one place.</p></div><div class="dashboard-welcome-actions"><a class="btn light" href="<?=e(appUrl('/agency/finance.php?action=add'))?>">+ Add Finance</a><a class="btn primary" href="<?=e(appUrl('/agency/claims.php?action=add'))?>">+ Add Claim</a></div></section>
 <section class="dashboard-section"><div class="section-title-row"><div><h2>Operations at a glance</h2><p class="muted">Live record counts and follow-up indicators.</p></div></div>
 <div class="dashboard-stats">
@@ -153,7 +155,7 @@ $recordModules=[
  <?php if ($expiringPolicies): ?>
  <div class="table-wrap">
   <table>
-   <thead><tr><th>Customer / Insured</th><th>DOT Number</th><th>Policy Number</th><th>Type of Insurance</th><th>Insurance Carrier</th><th>Policy Status</th><th>Start Date</th><th>End Date</th><th>Days Left</th><th>Contact</th></tr></thead>
+   <thead><tr><th>Customer / Insured</th><th>DOT Number</th><th>Policy Number</th><th>Type of Insurance</th><th>Insurance Carrier</th><th>Coverage Status</th><th>Start Date</th><th>End Date</th><th>Days Left</th><th>Contact</th></tr></thead>
    <tbody>
     <?php foreach ($expiringPolicies as $coverage): ?>
      <tr>
@@ -162,7 +164,7 @@ $recordModules=[
       <td><?=e((string)$coverage['policy_number'])?></td>
       <td><strong><?=e((string)$coverage['coverage_type'])?></strong></td>
       <td><?=e((string)$coverage['carrier_name'])?></td>
-      <td><?=e(ucfirst((string)$coverage['status']))?></td>
+      <td><span class="coverage-status-pill <?=e(PolicyCoverageStatus::cssClass($coverage['status']))?>"><?=e(ucfirst((string)$coverage['status']))?></span></td>
       <td><?=$coverage['start_date']!==''?e(date('M j, Y',strtotime((string)$coverage['start_date']))):'—'?></td>
       <td><strong><?=e(date('M j, Y',strtotime((string)$coverage['expiration_date'])))?></strong></td>
       <td><strong><?=((int)$coverage['days_remaining'])===0?'Expires today':((int)$coverage['days_remaining']).' day(s)'?></strong></td>

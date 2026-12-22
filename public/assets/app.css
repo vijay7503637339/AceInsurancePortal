@@ -2048,12 +2048,12 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
 
 /* Policies list: keep insurer columns distinct and scroll the full table without sticky overlap. */
 .policies-table-wrap{display:block;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
-.policies-table{width:3980px;min-width:3980px;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.policies-table{width:4100px;min-width:4100px;table-layout:fixed;border-collapse:separate;border-spacing:0}
 .policies-table th,.policies-table td{box-sizing:border-box;white-space:normal;vertical-align:middle}
 .policies-table th:nth-child(1),.policies-table td:nth-child(1){width:60px;min-width:60px}
 .policies-table th:nth-child(2),.policies-table td:nth-child(2){width:180px;min-width:180px}
 /* Current order: S No, Insured Customer, Policy Status, then policy and insurer fields. */
-.policies-table th:nth-child(3),.policies-table td:nth-child(3){width:110px;min-width:110px;white-space:nowrap}
+.policies-table th:nth-child(3),.policies-table td:nth-child(3){width:280px;min-width:280px;white-space:normal}
 .policies-table th:nth-child(4),.policies-table td:nth-child(4){width:190px;min-width:190px;overflow-wrap:anywhere;word-break:normal}
 .policies-table th:nth-child(5),.policies-table td:nth-child(5),
 .policies-table th:nth-child(7),.policies-table td:nth-child(7),
@@ -2088,3 +2088,29 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
 
 /* Emphasize cancelled policies in the agency policy list. */
 .policy-status-cancelled{display:inline-flex;align-items:center;padding:4px 9px;border:1px solid #efb4b0;border-radius:6px;background:#fff0ee;color:#b42318;font-size:12px;font-weight:850;line-height:1.35;white-space:nowrap}
+
+
+/* Individual coverage statuses in the agency policy list and insured profile. */
+.policy-coverage-status-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;min-width:0}
+.policy-coverage-status-badge{display:flex;min-width:0;flex-direction:column;gap:2px;padding:5px 7px;border:1px solid #dce5ef;border-radius:7px;background:#f5f7fa;line-height:1.25}
+.policy-coverage-status-badge>span{color:#60728b;font-size:9px;font-weight:700;overflow-wrap:anywhere}
+.policy-coverage-status-badge>strong{font-size:10px;font-weight:850;text-transform:capitalize}
+.policy-coverage-status-badge.is-active{border-color:#ccebd9;background:#edf9f2;color:#16804f}
+.policy-coverage-status-badge.is-cancelled{border-color:#efb9b3;background:#fff0ee;color:#b42318}
+.policy-coverage-status-badge.is-pending{border-color:#f1dfb4;background:#fff8e8;color:#946200}
+.policy-coverage-status-badge.is-expired{border-color:#e4c9c6;background:#f7eeee;color:#a13c34}
+.coverage-status-pill.is-active{background:#e5f8ec;color:#197044}
+.coverage-status-pill.is-cancelled{background:#fff0ee;color:#b42318}
+.coverage-status-pill.is-pending{background:#fff6df;color:#946200}
+.coverage-status-pill.is-expired{background:#f7eeee;color:#a13c34}
+.coverage-status-pill{border:1px solid transparent;font-weight:850;text-transform:capitalize;white-space:nowrap}
+.insured-detail-policy-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.acord-coverage-status{display:flex;flex:0 0 150px;flex-direction:column;gap:4px;color:#60718a;font-size:10px;font-weight:750}
+.acord-coverage-status select{width:100%;min-height:31px;padding:5px 7px;border:1px solid #d1dceb;border-radius:6px;background:#fff;color:#1d2e4f;font:inherit;font-size:12px}
+.acord-coverage-expiry-note{color:#75859b;font-size:9px;font-weight:600;line-height:1.35;white-space:normal}
+.customer-coverage-status.is-cancelled{border-color:#efb9b3;background:#fff0ee;color:#b42318}
+.customer-coverage-status.is-pending{border-color:#f1dfb4;background:#fff8e8;color:#946200}
+@media(max-width:700px){
+ .policy-coverage-status-list{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .acord-coverage-status{flex-basis:100%;max-width:180px}
+}

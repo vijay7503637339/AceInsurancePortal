@@ -5,6 +5,7 @@ require dirname(__DIR__, 2) . '/app/bootstrap.php';
 use AcePortal\Auth;
 use AcePortal\CoverageSelection;
 use AcePortal\Crud;
+use AcePortal\PolicyCoverageStatus;
 
 $u = Auth::requireRoles(['admin', 'staff']);
 $id = filter_var($_GET['id'] ?? null, FILTER_VALIDATE_INT);
@@ -185,7 +186,7 @@ foreach ($policies as $policy) {
             }
 
             $typeDetails = $typeData;
-            unset($typeDetails['policy_number'], $typeDetails['effective_date'], $typeDetails['expiration_date']);
+            unset($typeDetails['policy_number'], $typeDetails['effective_date'], $typeDetails['expiration_date'], $typeDetails['status']);
             if ($typeDetails) $coverageDetailTree['coverage_details'] = $typeDetails;
 
             // These fields are stored at the policy root but belong to a particular coverage.
@@ -214,8 +215,13 @@ foreach ($policies as $policy) {
         // Remove empty saved values so the details panel never shows blank labels.
         $coverageDetailTree = $cleanDetailTree($coverageDetailTree);
 
+        $coverageStatus = $coverageType !== null
+            ? PolicyCoverageStatus::forCoverage($coverageRoot, $coverageType, $policy['expiration_date'] ?? null)
+            : null;
+
         $policyCoverageEntries[] = [
             'policy' => $policy,
+            'status' => $coverageStatus,
             'coverage_type' => $coverageType,
             'coverage_label' => $coverageType !== null
                 ? ($coverageLabelMap[$coverageType] ?? ucwords(str_replace('_', ' ', $coverageType)))
@@ -234,12 +240,12 @@ foreach ($policies as $policy) {
 $policyCoverageCount = count($policyCoverageEntries);
 $activePolicyCoverageCount = count(array_filter(
     $policyCoverageEntries,
-    static fn(array $entry): bool => strtolower((string)($entry['policy']['status'] ?? '')) === 'active'
+    static fn(array $entry): bool => ($entry['status'] ?? null) === 'active'
 ));
 ?>
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e((string)$customer['legal_name'])?> · Insured Details</title><link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261204-5'))?>"></head>
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title><?=e((string)$customer['legal_name'])?> · Insured Details</title><link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261222-2'))?>"></head>
 <body class="insured-detail-page">
 <header class="topbar"><div><strong>ACE Insurance</strong><span>Agency Portal</span></div><div><?=e($u['full_name'])?> · <?=e($u['role'])?> <a class="btn light small-btn" href="<?=e(appUrl('/agency/change-password.php'))?>">Change Password</a><a class="btn light small-btn" href="<?=e(appUrl('/logout.php'))?>">Logout</a></div></header>
 <div class="layout">
@@ -283,7 +289,7 @@ $activePolicyCoverageCount = count(array_filter(
 <div class="insured-detail-section-heading"><div><span class="insured-detail-eyebrow">INSURANCE</span><h2>Policies</h2></div><span class="count-pill"><?=$policyCoverageCount?> total</span></div>
 <?php if($policyCoverageEntries):foreach($policyCoverageEntries as $coverageEntry):$policy=$coverageEntry['policy'];?>
 <article class="panel insured-detail-policy-card">
-<header class="insured-detail-policy-header"><div><span class="insured-detail-eyebrow"><?=e($coverageEntry['coverage_label'])?></span><?php if($hasDisplayValue($coverageEntry['policy_number'])):?><h3><?=e($coverageEntry['policy_number'])?></h3><?php endif;?><p><?=e($coverageEntry['coverage_label'])?><?=trim((string)($policy['business_line']??''))!==''?' · '.e((string)$policy['business_line']):''?></p></div><div class="insured-detail-policy-actions"><span class="status-pill <?=strtolower((string)$policy['status'])==='active'?'is-active':'is-inactive'?>"><?=e(ucfirst((string)$policy['status']))?></span><a class="btn light small-btn" href="<?=e(appUrl('/agency/crud.php?entity=policies&action=edit&id='.(int)$policy['id']))?>">Edit Policy</a></div></header>
+<header class="insured-detail-policy-header"><div><span class="insured-detail-eyebrow"><?=e($coverageEntry['coverage_label'])?></span><?php if($hasDisplayValue($coverageEntry['policy_number'])):?><h3><?=e($coverageEntry['policy_number'])?></h3><?php endif;?><p><?=e($coverageEntry['coverage_label'])?><?=trim((string)($policy['business_line']??''))!==''?' · '.e((string)$policy['business_line']):''?></p></div><div class="insured-detail-policy-actions"><?php if($coverageEntry['status']!==null):?><span class="status-pill coverage-status-pill <?=e(PolicyCoverageStatus::cssClass($coverageEntry['status']))?>"><?=e(ucfirst($coverageEntry['status']))?></span><?php endif;?><a class="btn light small-btn" href="<?=e(appUrl('/agency/crud.php?entity=policies&action=edit&id='.(int)$policy['id']))?>">Edit Policy</a></div></header>
 <div class="insured-detail-info-grid insured-detail-policy-grid">
 <?php if($hasDisplayValue($coverageEntry['carrier_name'])):?>
 <div class="insured-detail-info-item"><span>Insurance Carrier</span><strong><?=e($coverageEntry['carrier_name'])?></strong></div>
