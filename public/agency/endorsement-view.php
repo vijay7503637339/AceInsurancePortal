@@ -13,7 +13,7 @@ if (!$id || $id < 1) {
 
 $q = db()->prepare(
     'SELECT e.*, i.legal_name, i.dot_number, i.email AS customer_email,
-            p.policy_number, p.business_line,
+            p.id AS linked_policy_id, p.business_line,
             u.full_name AS actor_name
      FROM endorsements e
      INNER JOIN insureds i ON i.id = e.insured_id
@@ -265,7 +265,7 @@ $subject = $categoryLabel.' · '.$actionLabel;
       <div class="ev-section-heading"><h2>Endorsement Information</h2><span class="endorsement-record-status is-<?=e($endorsementStatus)?>"><?=e(ucfirst($endorsementStatus))?></span></div>
       <div class="ev-info-grid">
         <div><span>Customer</span><strong><?=e((string)$endorsement['legal_name'])?></strong><small>DOT <?=e((string)$endorsement['dot_number'])?></small></div>
-        <div><span>Policy Number</span><strong><?=e((string)($endorsement['policy_number'] ?? 'Not linked'))?></strong><small><?=e((string)($endorsement['business_line'] ?? ''))?></small></div>
+        <div><span>Policy Record</span><strong><?=!empty($endorsement['linked_policy_id'])?'#'.(int)$endorsement['linked_policy_id']:'Not linked'?></strong><small><?=e((string)($endorsement['business_line'] ?? ''))?></small></div>
         <div><span>Processed By</span><strong><?=e($processedBy)?></strong><small><?=e(ucfirst((string)($endorsement['actor_role'] ?? '')))?></small></div>
         <div><span>Processed On</span><strong><?=e($formatDate($endorsement['created_at'] ?? null))?></strong><small><?=e((string)($endorsement['created_at'] ?? ''))?></small></div>
         <div><span>Email Status</span><strong><span class="endorsement-email-status is-<?=e($emailStatus)?>"><?=e($emailStatusLabel)?></span></strong><small><?=e((string)($endorsement['email_to'] ?? 'No recipient email'))?></small></div>
