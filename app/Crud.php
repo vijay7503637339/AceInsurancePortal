@@ -229,7 +229,7 @@ final class Crud {
      'effective_date'=>$cleanCoverageDate($input['physical_damage_effective_date']??'', 'Physical Damage start date'),
      'expiration_date'=>$cleanCoverageDate($input['physical_damage_expiration_date']??'', 'Physical Damage end date'),
      'status'=>$manualCoverageStatus('physical_damage'),
-     'amount'=>$cleanCoverageAmount($input['physical_damage_amount']??'', 'Physical Damage amount'),
+     'amount'=>$cleanCoverageAmount($input['physical_damage_amount']??($coverage['physical_damage']['amount']??''), 'Physical Damage amount'),
      'description'=>mb_substr(trim((string)($input['physical_damage_description']??'')),0,250)
     ];
    }
@@ -240,7 +240,7 @@ final class Crud {
      'effective_date'=>$cleanCoverageDate($input['motor_truck_cargo_effective_date']??'', 'Motor Truck Cargo start date'),
      'expiration_date'=>$cleanCoverageDate($input['motor_truck_cargo_expiration_date']??'', 'Motor Truck Cargo end date'),
      'status'=>$manualCoverageStatus('motor_truck_cargo'),
-     'amount'=>$cleanCoverageAmount($input['motor_truck_cargo_amount']??'', 'Motor Truck Cargo amount'),
+     'amount'=>$cleanCoverageAmount($input['motor_truck_cargo_amount']??($coverage['motor_truck_cargo']['amount']??''), 'Motor Truck Cargo amount'),
      'description'=>mb_substr(trim((string)($input['motor_truck_cargo_description']??'')),0,250)
     ];
    }

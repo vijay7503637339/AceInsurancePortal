@@ -439,9 +439,6 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
      </label>
     </div>
     <div class="acord-fields-grid acord-custom-insurance-extra">
-     <label>Amount / Limit
-      <span class="acord-money-input"><span>$</span><input data-coverage-detail type="text" inputmode="decimal" data-amount-format name="physical_damage_amount" value="<?=e($physicalDamageAmount)?>" maxlength="20" placeholder="0.00"></span>
-     </label>
      <label class="acord-description-input">Description
       <input data-coverage-detail type="text" name="physical_damage_description" value="<?=e($physicalDamageDescription)?>" maxlength="250" placeholder="Physical damage coverage description">
      </label>
@@ -459,9 +456,6 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
      </label>
     </div>
     <div class="acord-fields-grid acord-custom-insurance-extra">
-     <label>Amount / Limit
-      <span class="acord-money-input"><span>$</span><input data-coverage-detail type="text" inputmode="decimal" data-amount-format name="motor_truck_cargo_amount" value="<?=e($motorTruckCargoAmount)?>" maxlength="20" placeholder="0.00"></span>
-     </label>
      <label class="acord-description-input">Description
       <input data-coverage-detail type="text" name="motor_truck_cargo_description" value="<?=e($motorTruckCargoDescription)?>" maxlength="250" placeholder="Motor truck cargo coverage description">
      </label>
