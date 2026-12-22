@@ -99,8 +99,8 @@ $workflowActions=[];
 if($workflowSuccess){
  $workflowActions=match((string)$workflowSuccess['entity']){
   'policies'=>['vehicles'=>'Add Vehicle','drivers'=>'Add Driver'],
-  'drivers'=>['policies'=>'Add Policy','vehicles'=>'Add Vehicle'],
-  'vehicles'=>['drivers'=>'Add Driver','policies'=>'Add Policy'],
+  'drivers'=>['policies'=>'Add Policy','vehicles'=>'Add Vehicle','drivers'=>'Add Another Driver'],
+  'vehicles'=>['drivers'=>'Add Driver','policies'=>'Add Policy','vehicles'=>'Add Another Vehicle'],
   default=>[]
  };
 }
