@@ -57,13 +57,7 @@ $q->execute(['insured_id' => (int)$id]); $drivers = $q->fetchAll();
 $q = db()->prepare('SELECT * FROM policies WHERE insured_id = :insured_id ORDER BY CASE WHEN status = "active" THEN 0 ELSE 1 END, id DESC');
 $q->execute(['insured_id' => (int)$id]); $policies = $q->fetchAll();
 
-$vehicleLinks = db()->prepare('SELECT v.* FROM policy_vehicles pv INNER JOIN vehicles v ON v.id = pv.vehicle_id WHERE pv.policy_id = :policy_id AND v.insured_id = :insured_id ORDER BY v.id DESC');
-$driverLinks = db()->prepare('SELECT d.* FROM policy_drivers pd INNER JOIN drivers d ON d.id = pd.driver_id WHERE pd.policy_id = :policy_id AND d.insured_id = :insured_id ORDER BY d.full_name ASC');
 foreach ($policies as &$policy) {
-    $vehicleLinks->execute(['policy_id' => (int)$policy['id'], 'insured_id' => (int)$id]);
-    $policy['linked_vehicles'] = $vehicleLinks->fetchAll();
-    $driverLinks->execute(['policy_id' => (int)$policy['id'], 'insured_id' => (int)$id]);
-    $policy['linked_drivers'] = $driverLinks->fetchAll();
     $decoded = json_decode((string)($policy['coverage_data'] ?? ''), true);
     $policy['coverage_details'] = is_array($decoded) ? $decoded : [];
 }
@@ -286,15 +280,7 @@ $activePolicyCoverageCount = count(array_filter(
 <details class="insured-detail-coverage-details"><summary>View coverage options, limits and saved details</summary><?=$renderTree($coverageEntry['detail_tree'])?></details>
 </div>
 <?php endif;?>
-<?php if($coverageEntry['show_related']):?>
-<div class="insured-detail-related-grid">
-<div class="insured-detail-subsection"><div class="insured-detail-section-heading"><h4>Vehicles on this Policy</h4><span class="count-pill"><?=count($policy['linked_vehicles'])?></span></div>
-<?php if($policy['linked_vehicles']):?><ul class="insured-detail-related-list"><?php foreach($policy['linked_vehicles'] as $vehicle):?><li><strong><?=e((string)$vehicle['vin'])?></strong><span><?=e(trim((string)($vehicle['model_year']??'').' '.(string)($vehicle['make']??'').' '.(string)($vehicle['model']??'')))?></span></li><?php endforeach;?></ul><?php else:?><p class="insured-detail-empty">No vehicles are linked to this policy.</p><?php endif;?>
-</div>
-<div class="insured-detail-subsection"><div class="insured-detail-section-heading"><h4>Drivers on this Policy</h4><span class="count-pill"><?=count($policy['linked_drivers'])?></span></div>
-<?php if($policy['linked_drivers']):?><ul class="insured-detail-related-list"><?php foreach($policy['linked_drivers'] as $driver):?><li><strong><?=e((string)$driver['full_name'])?></strong><span><?=e((string)($driver['license_number']?:'License not provided'))?></span></li><?php endforeach;?></ul><?php else:?><p class="insured-detail-empty">No drivers are linked to this policy.</p><?php endif;?>
-</div></div>
-<?php endif;?>
+
 </article>
 <?php endforeach;else:?><div class="panel insured-detail-empty">No policies are registered for this customer.</div><?php endif;?>
 </section>
