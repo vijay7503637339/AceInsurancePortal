@@ -913,7 +913,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
       <div>
         <span class="endorsement-eyebrow">POLICY CHANGE WORKSPACE</span>
         <h1><?=$pageMode === 'create' ? 'Create Endorsement' : 'Endorsement Management'?></h1>
-        <p><?=$pageMode === 'create' ? 'Select a customer and policy, then enter the requested mid-term change.' : 'Review all processed endorsements and filter the list by the Admin or Staff member.'?></p>
+        <p><?=$pageMode === 'create' ? 'Select a customer, choose the requested change and submit the endorsement.' : 'Review all processed endorsements and filter the list by the Admin or Staff member.'?></p>
       </div>
       <div class="endorsement-hero-actions">
         <?php if($pageMode === 'list'):?>
@@ -957,27 +957,19 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
       <form method="post" class="endorsement-workflow-form" id="endorsement-form">
         <input type="hidden" name="_csrf" value="<?=e(csrfToken())?>">
         <input type="hidden" name="insured_id" value="<?=$insuredId?>">
-        <section class="panel endorsement-policy-panel">
-          <div class="endorsement-section-heading"><div><span class="endorsement-step">STEP 2</span><h2>Choose Policy</h2><p>Each endorsement is attached to the selected policy.</p></div></div>
-          <label>Policy
-            <select name="policy_id" required>
-              <?php foreach($policies as $p):$coverageStatusLabels=[];foreach(PolicyCoverageStatus::forPolicy($p) as $coverageType=>$coverageStatus)$coverageStatusLabels[]=PolicyCoverageStatus::shortLabel($coverageType).': '.ucfirst($coverageStatus);?>
-                <option value="<?=$p['id']?>" <?=((int)($form['policy_id']??$selectedPolicyId)===(int)$p['id'])?'selected':''?>><?=e($p['policy_number'].' · '.($p['business_line'] ?: 'Policy').($coverageStatusLabels?' · '.implode(' / ',$coverageStatusLabels):''))?></option>
-              <?php endforeach;?>
+        <input type="hidden" name="policy_id" value="<?=$selectedPolicyId?>">
+        <section class="panel endorsement-status-panel">
+          <div class="endorsement-section-heading"><div><h2>Endorsement Status</h2><p>Set the current processing status for this endorsement.</p></div></div>
+          <label>Endorsement Status
+            <select name="endorsement_status" id="endorsement-status" required>
+              <option value="open" <?=((string)($form['endorsement_status']??'open')==='open')?'selected':''?>>Open</option>
+              <option value="closed" <?=((string)($form['endorsement_status']??'open')==='closed')?'selected':''?>>Closed</option>
             </select>
           </label>
-          <div class="endorsement-policy-fields">
-            <label>Endorsement Status
-              <select name="endorsement_status" id="endorsement-status" required>
-                <option value="open" <?=((string)($form['endorsement_status']??'open')==='open')?'selected':''?>>Open</option>
-                <option value="closed" <?=((string)($form['endorsement_status']??'open')==='closed')?'selected':''?>>Closed</option>
-              </select>
-            </label>
-          </div>
         </section>
 
         <section class="panel endorsement-type-panel">
-          <div class="endorsement-section-heading"><div><span class="endorsement-step">STEP 3</span><h2>What needs to change?</h2><p>Choose the area where the customer requested an endorsement.</p></div></div>
+          <div class="endorsement-section-heading"><div><span class="endorsement-step">STEP 2</span><h2>What needs to change?</h2><p>Choose the area where the customer requested an endorsement.</p></div></div>
           <div class="endorsement-type-grid">
             <?php foreach($categoryLabels as $key=>$label):?>
               <label class="endorsement-type-card <?=$selectedCategory===$key?'is-selected':''?>">
@@ -994,7 +986,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
         </section>
 
         <section class="panel endorsement-detail-panel" id="endorsement-detail-panel" hidden>
-          <div class="endorsement-section-heading"><div><span class="endorsement-step">STEP 4</span><h2>Change details</h2><p>Enter or select the requested changes.</p></div></div>
+          <div class="endorsement-section-heading"><div><span class="endorsement-step">STEP 3</span><h2>Change details</h2><p>Enter or select the requested changes.</p></div></div>
 
           <div class="endorsement-fields" data-category="driver" data-action="add" hidden>
             <h3>Add Driver</h3>
@@ -1242,16 +1234,15 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
         </section>
 
         <section class="panel endorsement-review-panel" id="endorsement-review-panel" hidden>
-          <div class="endorsement-section-heading"><div><span class="endorsement-step">STEP 5</span><h2>Review & Submit</h2><p>Check the customer, policy and requested change.</p></div></div>
+          <div class="endorsement-section-heading"><div><span class="endorsement-step">STEP 4</span><h2>Review & Submit</h2><p>Check the customer and requested change.</p></div></div>
           <div class="endorsement-review-grid">
             <div><span>Customer</span><strong><?=e($customer['legal_name'])?></strong></div>
-            <div><span>Policy</span><strong id="endorsement-review-policy"><?=e((string)($selectedPolicy['policy_number']??''))?></strong></div>
             <div><span>Change Area</span><strong id="endorsement-review-category">Driver</strong></div>
             <div><span>Action</span><strong id="endorsement-review-action">Choose an action</strong></div>
             <div><span>Endorsement Status</span><strong id="endorsement-review-status">Open</strong></div>
           </div>
           <div class="endorsement-email-note">An email notification will be attempted to the customer's registered email. Email status is retained with the endorsement history.</div>
-          <div class="endorsement-form-actions"><button class="btn primary" type="submit">Submit Endorsement</button><a class="btn light" href="<?=e(appUrl('/agency/endorsements.php?insured_id='.$insuredId.'&policy_id='.$selectedPolicyId))?>">Cancel</a></div>
+          <div class="endorsement-form-actions"><button class="btn primary" type="submit">Submit Endorsement</button><a class="btn light" href="<?=e(appUrl('/agency/endorsements.php?insured_id='.$insuredId.'&mode=create'))?>">Cancel</a></div>
         </section>
       </form>
     <?php endif;?>
@@ -1403,9 +1394,6 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
     });
     detailPanel.hidden = !activeSection;
     reviewPanel.hidden = !activeSection;
-    const policySelect = form.querySelector('select[name="policy_id"]');
-    const policyText = policySelect && policySelect.selectedOptions[0] ? policySelect.selectedOptions[0].textContent : '—';
-    document.getElementById('endorsement-review-policy').textContent = policyText;
     document.getElementById('endorsement-review-category').textContent = labels[cat] || '—';
     document.getElementById('endorsement-review-action').textContent = actionLabels[action.value] || 'Choose an action';
     const statusSelect = form.querySelector('select[name="endorsement_status"]');
@@ -1433,18 +1421,6 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
           ? endorsementStatusControl.selectedOptions[0].textContent
           : 'Open';
       }
-    });
-  }
-  const policySelect = form.querySelector('select[name="policy_id"]');
-  if (policySelect) {
-    policySelect.addEventListener('change', function () {
-      const insuredInput = form.querySelector('input[name="insured_id"]');
-      const target = new URL(window.location.href);
-      target.search = '';
-      target.searchParams.set('insured_id', insuredInput ? insuredInput.value : '');
-      target.searchParams.set('policy_id', policySelect.value);
-      target.searchParams.set('mode', 'create');
-      window.location.assign(target.toString());
     });
   }
   const coverage = document.getElementById('endorsement-coverage-type');
