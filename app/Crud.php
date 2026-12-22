@@ -180,6 +180,26 @@ final class Crud {
     if($normalized!==''&&!preg_match('/^\d{1,12}(?:\.\d{1,2})?$/',$normalized)) throw new \InvalidArgumentException($label.' must be a valid amount (up to 12 digits and 2 decimals).');
     return $normalized;
    };
+   $manualCoverageStatus=static function(string $type) use (&$coverage,$input):string {
+    $rawStatuses=is_array($input['coverage_status']??null)?$input['coverage_status']:[];
+    $raw=$rawStatuses[$type]??($coverage[$type]['status']??'active');
+    $status=strtolower(trim((string)$raw));
+    if(!in_array($status,['active','cancelled','pending'],true)) {
+     throw new \InvalidArgumentException('Choose Active, Cancelled or Pending for each coverage. Expired is calculated automatically from its end date.');
+    }
+    return $status;
+   };
+
+   // Store Auto Liability's own status and dates inside coverage_data as well.
+   // The parent policy columns are retained for older integrations and PDFs.
+   if(in_array('automobile_liability',$coverage['insurance_types']??[],true)) {
+    $autoData=is_array($coverage['automobile_liability']??null)?$coverage['automobile_liability']:[];
+    $autoData['policy_number']=mb_substr(trim((string)($data['policy_number']??'')),0,100);
+    $autoData['effective_date']=$cleanCoverageDate($data['effective_date']??'', 'Automobile Liability start date');
+    $autoData['expiration_date']=$cleanCoverageDate($data['expiration_date']??'', 'Automobile Liability end date');
+    $autoData['status']=$manualCoverageStatus('automobile_liability');
+    $coverage['automobile_liability']=$autoData;
+   }
 
    if(array_key_exists('cgl_data_present',$input)) {
     $limits=[];
@@ -198,6 +218,7 @@ final class Crud {
      'policy_number'=>mb_substr(trim((string)($input['cgl_policy_number']??'')),0,100),
      'effective_date'=>$cleanCoverageDate($input['cgl_effective_date']??'', 'Commercial General Liability start date'),
      'expiration_date'=>$cleanCoverageDate($input['cgl_expiration_date']??'', 'Commercial General Liability end date'),
+     'status'=>$manualCoverageStatus('commercial_general_liability'),
      'limits'=>$limits
     ];
    }
@@ -207,6 +228,7 @@ final class Crud {
      'policy_number'=>mb_substr(trim((string)($input['physical_damage_policy_number']??'')),0,100),
      'effective_date'=>$cleanCoverageDate($input['physical_damage_effective_date']??'', 'Physical Damage start date'),
      'expiration_date'=>$cleanCoverageDate($input['physical_damage_expiration_date']??'', 'Physical Damage end date'),
+     'status'=>$manualCoverageStatus('physical_damage'),
      'amount'=>$cleanCoverageAmount($input['physical_damage_amount']??'', 'Physical Damage amount'),
      'description'=>mb_substr(trim((string)($input['physical_damage_description']??'')),0,250)
     ];
@@ -217,6 +239,7 @@ final class Crud {
      'policy_number'=>mb_substr(trim((string)($input['motor_truck_cargo_policy_number']??'')),0,100),
      'effective_date'=>$cleanCoverageDate($input['motor_truck_cargo_effective_date']??'', 'Motor Truck Cargo start date'),
      'expiration_date'=>$cleanCoverageDate($input['motor_truck_cargo_expiration_date']??'', 'Motor Truck Cargo end date'),
+     'status'=>$manualCoverageStatus('motor_truck_cargo'),
      'amount'=>$cleanCoverageAmount($input['motor_truck_cargo_amount']??'', 'Motor Truck Cargo amount'),
      'description'=>mb_substr(trim((string)($input['motor_truck_cargo_description']??'')),0,250)
     ];

@@ -2,6 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__,2).'/app/bootstrap.php';
 use AcePortal\Auth;use AcePortal\Crud;use AcePortal\CoverageSelection;
+use AcePortal\PolicyCoverageStatus;
 $u=Auth::requireRoles(['admin','staff']);
 $key=(string)($_GET['entity']??$_POST['entity']??'insureds');
 $entity=Crud::entity($key);
@@ -116,11 +117,17 @@ if(in_array($key,['vehicles','drivers'],true)&&in_array($action,['add','edit'],t
 
 $search=trim((string)($_GET['q']??''));$statusFilter=trim((string)($_GET['status']??''));
 $statusOptions=[];
-if(isset($entity['fields']['status'])&&str_starts_with((string)$entity['fields']['status'][1],'select:'))$statusOptions=explode(',',substr((string)$entity['fields']['status'][1],7));
-$rows=array_values(array_filter($allRows,static function(array $r)use($search,$statusFilter,$statusOptions,$customerMap):bool{
- if($statusFilter!==''&&$statusOptions&&(string)($r['status']??'')!==$statusFilter)return false;
+if($key==='policies')$statusOptions=PolicyCoverageStatus::FILTER_STATUSES;
+elseif(isset($entity['fields']['status'])&&str_starts_with((string)$entity['fields']['status'][1],'select:'))$statusOptions=explode(',',substr((string)$entity['fields']['status'][1],7));
+$rows=array_values(array_filter($allRows,static function(array $r)use($key,$search,$statusFilter,$statusOptions,$customerMap):bool{
+ if($statusFilter!==''&&$statusOptions){
+  if($key==='policies'){
+   if(!in_array($statusFilter,array_values(PolicyCoverageStatus::forPolicy($r)),true))return false;
+  }elseif((string)($r['status']??'')!==$statusFilter)return false;
+ }
  if($search==='')return true;
  $parts=[];foreach($r as $v)if(is_scalar($v))$parts[]=(string)$v;
+ if($key==='policies')foreach(PolicyCoverageStatus::forPolicy($r) as $coverageStatus)$parts[]=$coverageStatus;
  if(isset($r['insured_id'],$customerMap[(int)$r['insured_id']])){$parts[]=(string)$customerMap[(int)$r['insured_id']]['legal_name'];$parts[]=(string)$customerMap[(int)$r['insured_id']]['dot_number'];}
  return stripos(implode(' ',$parts),$search)!==false;
 }));
@@ -173,7 +180,7 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
 <div class="page-title"><div><h1><?=$action==='edit'?'Edit Record #'.$id:'Add New Record'?></h1><p class="muted"><?=$action==='edit'?'Update the selected record and save your changes.':'Enter the details below to create a new record.'?></p></div><a class="btn light" href="<?=e(appUrl($listUrl))?>">← Back to List</a></div>
 <?php endif;?>
 <?php if($flash):?><div class="alert success"><?=e($flash['message'])?></div><?php endif;?><?php if($error):?><div class="alert error"><?=e($error)?></div><?php endif;?>
-<?php if($action==='add'||$action==='edit'):?><div class="panel crud-form-panel"><h2><?=$action==='edit'?'Edit Record #'.$id:'Add New Record'?></h2><form method="post" action="<?=e(appUrl($formUrl))?>" class="form-grid crud-form"><input type="hidden" name="_csrf" value="<?=e(csrfToken())?>"><input type="hidden" name="entity" value="<?=e($key)?>"><input type="hidden" name="id" value="<?=e((string)($id??''))?>"><?php foreach($entity['fields'] as $f=>$m):if($key==='policies'&&(preg_match('/^insurer_[a-f]_(name|naic)$/',$f)||in_array($f,['policy_number','effective_date','expiration_date'],true)))continue;$v=$editing[$f]??'';if($m[1]==='license_state'):$stateValue=trim((string)$v);$stateCode=strtoupper($stateValue);if(isset(Crud::US_LICENSE_STATES[$stateCode]))$stateValue=Crud::US_LICENSE_STATES[$stateCode];$stateInputId='license-state-search';$stateListId='license-state-options';?>
+<?php if($action==='add'||$action==='edit'):?><div class="panel crud-form-panel"><h2><?=$action==='edit'?'Edit Record #'.$id:'Add New Record'?></h2><form method="post" action="<?=e(appUrl($formUrl))?>" class="form-grid crud-form"><input type="hidden" name="_csrf" value="<?=e(csrfToken())?>"><input type="hidden" name="entity" value="<?=e($key)?>"><input type="hidden" name="id" value="<?=e((string)($id??''))?>"><?php if($key==='policies'):?><input type="hidden" name="status" value="<?=e((string)($editing['status']??'active'))?>"><?php endif;?><?php foreach($entity['fields'] as $f=>$m):if($key==='policies'&&(preg_match('/^insurer_[a-f]_(name|naic)$/',$f)||in_array($f,['policy_number','effective_date','expiration_date','status'],true)))continue;$v=$editing[$f]??'';if($m[1]==='license_state'):$stateValue=trim((string)$v);$stateCode=strtoupper($stateValue);if(isset(Crud::US_LICENSE_STATES[$stateCode]))$stateValue=Crud::US_LICENSE_STATES[$stateCode];$stateInputId='license-state-search';$stateListId='license-state-options';?>
 <div class="license-state-field">
  <label for="<?=e($stateInputId)?>"><?=e($m[0])?><?=$m[2]?' *':''?></label>
  <div class="searchable-state-select" data-searchable-state>
@@ -281,6 +288,7 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
  $cglPolicyNumber=(string)($editing['cgl_policy_number']??$cglData['policy_number']??'');
  $cglEffectiveDate=(string)($editing['cgl_effective_date']??$cglData['effective_date']??'');
  $cglExpirationDate=(string)($editing['cgl_expiration_date']??$cglData['expiration_date']??'');
+ $submittedCoverageStatuses=is_array($editing['coverage_status']??null)?$editing['coverage_status']:[];
  $cglLimitFields=[
   'each_occurrence'=>'Each Occurrence',
   'damage_to_rented_premises'=>'Damage to Rented Premises',
@@ -347,6 +355,15 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
   $typeCarrier=(string)($selectedInsuranceCarriers[$typeKey]??'A');
   if(!in_array($typeCarrier,['A','B','C','D','E','F'],true))$typeCarrier='A';
   $groupOptions=is_array($selectedCoverageOptions[$typeKey]??null)?array_map('strval',$selectedCoverageOptions[$typeKey]):[];
+  $storedCoverageStatus=PolicyCoverageStatus::manualStatus($submittedCoverageStatuses[$typeKey]??($policyCoverage[$typeKey]['status']??'active'));
+  $coverageEndDate=match($typeKey){
+   'commercial_general_liability'=>$cglExpirationDate,
+   'automobile_liability'=>(string)($editing['expiration_date']??''),
+   'physical_damage'=>$physicalDamageExpirationDate,
+   'motor_truck_cargo'=>$motorTruckCargoExpirationDate,
+   default=>''
+  };
+  $effectiveCoverageStatus=PolicyCoverageStatus::effectiveStatus($storedCoverageStatus,$coverageEndDate);
  ?>
   <section class="acord-coverage-card <?=$typeSelected?'is-selected':''?>" data-coverage-card="<?=e($typeKey)?>">
    <div class="acord-coverage-card-head">
@@ -355,6 +372,15 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
      <select name="insurance_carriers[<?=e($typeKey)?>]" data-insurer-select <?=$typeSelected?'':'disabled'?>>
       <?php foreach(range('A','F') as $letter):?><option value="<?=$letter?>" <?=$typeCarrier===$letter?'selected':''?>><?=$letter?></option><?php endforeach;?>
      </select>
+    </label>
+    <label class="acord-coverage-status">Coverage Status
+     <select name="coverage_status[<?=e($typeKey)?>]" data-coverage-detail>
+      <option value="active" <?=$storedCoverageStatus==='active'?'selected':''?>>Active</option>
+      <option value="cancelled" <?=$storedCoverageStatus==='cancelled'?'selected':''?>>Cancelled</option>
+      <option value="pending" <?=$storedCoverageStatus==='pending'?'selected':''?>>Pending</option>
+      <option value="expired" disabled>Expired (Automatic)</option>
+     </select>
+     <?php if($effectiveCoverageStatus==='expired'):?><small class="acord-coverage-expiry-note">Effective status: Expired (automatic).</small><?php else:?><small class="acord-coverage-expiry-note">Expired is applied automatically after the end date.</small><?php endif;?>
     </label>
    </div>
    <div class="acord-coverage-options">
@@ -503,7 +529,7 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
 <form method="get" action="<?=e(appUrl('/agency/crud.php'))?>" class="crud-filter">
 <input type="hidden" name="entity" value="<?=e($key)?>">
 <label class="crud-search-field">Search<input type="search" name="q" value="<?=e($search)?>" placeholder="<?=e('Search '.strtolower($entity['label']).'...')?>"></label>
-<?php if($statusOptions):?><label>Status<select name="status"><option value="">All statuses</option><?php foreach($statusOptions as $option):?><option value="<?=e($option)?>" <?=$statusFilter===$option?'selected':''?>><?=e(ucfirst($option))?></option><?php endforeach;?></select></label><?php endif;?>
+<?php if($statusOptions):?><label><?= $key==='policies'?'Coverage Status':'Status' ?><select name="status"><option value="">All statuses</option><?php foreach($statusOptions as $option):?><option value="<?=e($option)?>" <?=$statusFilter===$option?'selected':''?>><?=e(ucfirst($option))?></option><?php endforeach;?></select></label><?php endif;?>
 <div class="crud-filter-actions"><button class="btn light" type="submit">Search</button><a class="btn light" href="<?=e(appUrl($listUrl))?>">Reset</a></div>
 </form>
-<div class="crud-list-summary"><strong><?=count($rows)?></strong><span>matching record<?=count($rows)===1?'':'s'?></span><span class="muted">· Searches latest 500 records</span></div><div class="table-wrap<?= $key==='policies' ? ' policies-table-wrap' : '' ?>"><table class="has-sticky-actions<?= $key==='policies' ? ' policies-table' : '' ?>"><thead><tr><th><?=in_array($key,['insureds','policies','drivers','vehicles'],true)?'S No':'ID'?></th><?php foreach($listFields as $f=>$m):?><th><?=in_array($key,['drivers','vehicles'],true)&&$f==='insured_id'?'Customer Name':($key==='policies'&&str_starts_with($f,'insurer_')&&str_ends_with($f,'_naic')?'NAIC':($key==='policies'&&str_starts_with($f,'insurer_')&&str_ends_with($f,'_name')?'Insurer '.strtoupper(substr($f,8,1)):e($m[0])))?></th><?php endforeach;?><th class="sticky-action-column">Actions</th></tr></thead><tbody><?php foreach($rows as $rowIndex=>$r):?><tr><td><?=in_array($key,['insureds','policies','drivers','vehicles'],true)?$rowIndex+1:$r['id']?></td><?php foreach($listFields as $f=>$m):$cellValue=$r[$f]??null;?><td><?php if(in_array($key,['drivers','vehicles','policies'],true)&&$f==='insured_id'):$linkedCustomer=$customerMap[(int)$cellValue]??null;?><?=e((string)($linkedCustomer['legal_name']??'Customer not found'))?><?php elseif($key==='policies'&&$f==='status'&&strtolower(trim((string)$cellValue))==='cancelled'):?><span class="policy-status-cancelled">Cancelled</span><?php elseif($m[1]==='decimal'):?><?=e($formatMoney($cellValue))?><?php else:?><?=e(is_scalar($cellValue)?(string)$cellValue:'')?><?php endif;?></td><?php endforeach;?><td class="actions sticky-action-column"><?php if($key==='insureds'):?><a href="<?=e(appUrl('/agency/insured-view.php?id='.(int)$r['id']))?>">View</a><?php endif;?><a href="<?=e(appUrl('/agency/crud.php?entity='.$key.'&action=edit&id='.(int)$r['id']))?>">Edit</a><form method="post" onsubmit="return confirm('Delete this record?')"><input type="hidden" name="_csrf" value="<?=e(csrfToken())?>"><input type="hidden" name="entity" value="<?=e($key)?>"><input type="hidden" name="id" value="<?=$r['id']?>"><input type="hidden" name="action" value="delete"><button class="link danger">Delete</button></form></td></tr><?php endforeach;?><?php if(!$rows):?><tr><td colspan="<?=count($listFields)+2?>" class="muted">No records yet.</td></tr><?php endif;?></tbody></table></div></div><?php endif;?></main></div></body></html>
+<div class="crud-list-summary"><strong><?=count($rows)?></strong><span>matching record<?=count($rows)===1?'':'s'?></span><span class="muted">· Searches latest 500 records</span></div><div class="table-wrap<?= $key==='policies' ? ' policies-table-wrap' : '' ?>"><table class="has-sticky-actions<?= $key==='policies' ? ' policies-table' : '' ?>"><thead><tr><th><?=in_array($key,['insureds','policies','drivers','vehicles'],true)?'S No':'ID'?></th><?php foreach($listFields as $f=>$m):?><th><?=($key==='policies'&&$f==='status')?'Coverage Status':(in_array($key,['drivers','vehicles'],true)&&$f==='insured_id'?'Customer Name':($key==='policies'&&str_starts_with($f,'insurer_')&&str_ends_with($f,'_naic')?'NAIC':($key==='policies'&&str_starts_with($f,'insurer_')&&str_ends_with($f,'_name')?'Insurer '.strtoupper(substr($f,8,1)):e($m[0]))))?></th><?php endforeach;?><th class="sticky-action-column">Actions</th></tr></thead><tbody><?php foreach($rows as $rowIndex=>$r):$policyCoverageStatuses=$key==='policies'?PolicyCoverageStatus::forPolicy($r):[];?><tr><td><?=in_array($key,['insureds','policies','drivers','vehicles'],true)?$rowIndex+1:$r['id']?></td><?php foreach($listFields as $f=>$m):$cellValue=$r[$f]??null;?><td><?php if($key==='policies'&&$f==='status'):?><div class="policy-coverage-status-list"><?php foreach($policyCoverageStatuses as $coverageType=>$coverageStatus):?><span class="policy-coverage-status-badge <?=e(PolicyCoverageStatus::cssClass($coverageStatus))?>" title="<?=e(PolicyCoverageStatus::label($coverageType))?>"><span><?=e(PolicyCoverageStatus::shortLabel($coverageType))?></span><strong><?=e(ucfirst($coverageStatus))?></strong></span><?php endforeach;?><?php if(!$policyCoverageStatuses):?><span class="muted">No coverages selected</span><?php endif;?></div><?php elseif(in_array($key,['drivers','vehicles','policies'],true)&&$f==='insured_id'):$linkedCustomer=$customerMap[(int)$cellValue]??null;?><?=e((string)($linkedCustomer['legal_name']??'Customer not found'))?><?php elseif($m[1]==='decimal'):?><?=e($formatMoney($cellValue))?><?php else:?><?=e(is_scalar($cellValue)?(string)$cellValue:'')?><?php endif;?></td><?php endforeach;?><td class="actions sticky-action-column"><?php if($key==='insureds'):?><a href="<?=e(appUrl('/agency/insured-view.php?id='.(int)$r['id']))?>">View</a><?php endif;?><a href="<?=e(appUrl('/agency/crud.php?entity='.$key.'&action=edit&id='.(int)$r['id']))?>">Edit</a><form method="post" onsubmit="return confirm('Delete this record?')"><input type="hidden" name="_csrf" value="<?=e(csrfToken())?>"><input type="hidden" name="entity" value="<?=e($key)?>"><input type="hidden" name="id" value="<?=$r['id']?>"><input type="hidden" name="action" value="delete"><button class="link danger">Delete</button></form></td></tr><?php endforeach;?><?php if(!$rows):?><tr><td colspan="<?=count($listFields)+2?>" class="muted">No records yet.</td></tr><?php endif;?></tbody></table></div></div><?php endif;?></main></div></body></html>
