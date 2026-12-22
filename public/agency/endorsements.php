@@ -437,7 +437,10 @@ if (
                         'insurance_types'=>$types,
                         'coverage'=>$coverageData[$coverageKey] ?? null,
                         'combined_single_limit'=>$coverageData['combined_single_limit'] ?? null,
-                        'policy_dates'=>['effective_date'=>$policy['effective_date'] ?? null,'expiration_date'=>$policy['expiration_date'] ?? null],
+                        'policy_dates'=>[
+                            'effective_date'=>$coverageData[$coverageKey]['effective_date'] ?? null,
+                            'expiration_date'=>$coverageData[$coverageKey]['expiration_date'] ?? null
+                        ],
                         'coverage_data_snapshot'=>$coverageDataBefore
                     ];
                     if ($coverageKey === 'commercial_general_liability') {

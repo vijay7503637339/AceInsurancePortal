@@ -51,6 +51,10 @@ final class CabCardPdf
         }
         if (!is_array($coverage)) $coverage = [];
         $auto = is_array($coverage['automobile_liability'] ?? null) ? $coverage['automobile_liability'] : [];
+        $selectedTypes = is_array($coverage['insurance_types'] ?? null) ? array_map('strval', $coverage['insurance_types']) : [];
+        if (!in_array('automobile_liability', $selectedTypes, true)) {
+            return ['policy_number'=>'', 'effective_date'=>null, 'expiration_date'=>null];
+        }
         return [
             'policy_number' => trim((string)($auto['policy_number'] ?? $policy['policy_number'] ?? '')),
             'effective_date' => $auto['effective_date'] ?? ($policy['effective_date'] ?? null),

@@ -86,6 +86,8 @@ function customerPolicyCoverageDetails(array $policy, string $coverageType): arr
     $decoded = json_decode((string)($policy['coverage_data'] ?? ''), true);
     $details = is_array($decoded[$coverageType] ?? null) ? $decoded[$coverageType] : [];
     if ($coverageType === 'automobile_liability') {
+        $selectedTypes = is_array($decoded['insurance_types'] ?? null) ? array_map('strval', $decoded['insurance_types']) : [];
+        if (!in_array('automobile_liability', $selectedTypes, true)) return [];
         foreach (['policy_number','effective_date','expiration_date'] as $field) {
             if (trim((string)($details[$field] ?? '')) === '') $details[$field] = $policy[$field] ?? '';
         }
