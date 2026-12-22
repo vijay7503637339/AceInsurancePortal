@@ -59,7 +59,7 @@ PHP 8.1+ and MySQL foundation for an insurance portal with separate Customer Log
 - Admin and staff can access Claims Management.
 - List-first flow includes search, Status/Coverage/Claim Side filters, Add/Edit/Delete, assigned team member and audit logging.
 - Dropdown choices are sourced from the uploaded workbook's `02 CLAIM MASTER` sheet.
-- Existing database: run `database/migrations/004_claim_master_fields.sql` once in phpMyAdmin. Fresh installs receive the expanded claims table through `database/schema.sql`.
+- Existing database: run `database/migrations/004_claim_master_fields.sql` once in phpMyAdmin, then run `database/migrations/012_claim_truck_trailer_vin_and_driver.sql` once to add Truck Trailer VIN and Driver Name. Fresh installs receive all claim fields through `database/schema.sql`.
 - Loss Date maps to existing `incident_date`; Reported Date maps to `claim_date`; Coverage mirrors to legacy `claim_type`; Accident/Loss Summary mirrors to legacy `description`.
 
 

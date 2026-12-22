@@ -10,3 +10,7 @@
 - Verify admin can view audit logs with staff CRUD actions.
 - Test FK protections for deleting linked records.
 - Configure SMTP and HTTPS before production use.
+
+- In Claims Management, add a claim with Truck Trailer VIN and Driver Name; confirm both values save and appear when editing the claim.
+- Edit the Truck Trailer VIN and Driver Name; confirm the new values persist and both changes appear in claim change history.
+- Search Claims by Truck Trailer VIN and Driver Name.
