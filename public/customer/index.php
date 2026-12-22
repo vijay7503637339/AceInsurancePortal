@@ -708,7 +708,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['certificate_action'])
             $mailSent = sendCertificateMail(
                 $toEmails,
                 $ccEmails,
-                (string)$selectedPolicy['policy_number'],
+                'Policy-Record-' . (int)$selectedPolicy['id'],
                 (string)$insured['legal_name'],
                 $insuredEmailAddress,
                 $certificateForm['broker_name'],

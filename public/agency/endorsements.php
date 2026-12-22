@@ -701,7 +701,7 @@ if (
                 $body = "Hello ".$customerName.",\n\nYour policy endorsement has been processed successfully.\n\n"
                     ."ENDORSEMENT DETAILS\n"
                     ."Endorsement Number: ".$number."\n"
-                    ."Policy Number: ".$policyNumber."\n"
+                    ."Policy Record: ".$policyNumber."\n"
                     ."Customer: ".$customerName."\n"
                     .($dotNumber !== '' ? "DOT Number: ".$dotNumber."\n" : '')
                     ."Change Type: ".$changeTypeLabel."\n\n"
@@ -712,7 +712,7 @@ if (
 
                 $metaRows = [
                     'Endorsement Number' => $number,
-                    'Policy Number' => $policyNumber,
+                    'Policy Record' => $policyNumber,
                     'Customer' => $customerName,
                     'Change Type' => $changeTypeLabel
                 ];
