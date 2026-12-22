@@ -2114,3 +2114,17 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
  .policy-coverage-status-list{grid-template-columns:repeat(2,minmax(0,1fr))}
  .acord-coverage-status{flex-basis:100%;max-width:180px}
 }
+
+
+/* Accessible show/hide control for the shared customer and agency login password field. */
+.password-input-wrap{position:relative;display:block;width:100%}
+.agency-auth-card .auth-body .password-input-wrap input{padding-right:50px}
+.password-toggle{
+  position:absolute;top:50%;right:9px;display:inline-flex;align-items:center;justify-content:center;
+  width:34px;height:34px;padding:0;transform:translateY(-50%);
+  border:0;border-radius:7px;background:transparent;color:#6b7d96;cursor:pointer;
+}
+.password-toggle:hover{background:#edf3fb;color:#1d2e4f}
+.password-toggle:focus-visible{outline:2px solid #5c7eae;outline-offset:2px}
+.password-toggle svg{display:block;width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.password-toggle svg[hidden]{display:none}

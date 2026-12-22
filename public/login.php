@@ -24,7 +24,7 @@ $flash = getFlash();
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Ace Insurance Portal — Sign In</title>
-<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css'))?>">
+<link rel="stylesheet" href="<?=e(appUrl('/assets/app.css?v=20261222-2'))?>">
 </head>
 <body class="auth-page agency-auth-page">
 <div class="agency-auth-layout">
@@ -47,7 +47,15 @@ $flash = getFlash();
         <input type="hidden" name="_csrf" value="<?=e(csrfToken())?>">
         <input type="hidden" name="portal" value="<?=e($portal)?>">
         <label>Email Address<input type="email" name="email" required autocomplete="username"></label>
-        <label>Password<input type="password" name="password" required autocomplete="current-password"></label>
+        <label>Password
+          <span class="password-input-wrap">
+            <input id="login-password" type="password" name="password" required autocomplete="current-password">
+            <button class="password-toggle" type="button" data-password-toggle aria-label="Show password" aria-controls="login-password" aria-pressed="false">
+              <svg data-eye-icon viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+              <svg data-eye-off-icon viewBox="0 0 24 24" aria-hidden="true" focusable="false" hidden><path d="m3 3 18 18"></path><path d="M10.6 6.2A10.8 10.8 0 0 1 12 6c6.4 0 10 6 10 6a15.8 15.8 0 0 1-3.1 3.7"></path><path d="M6.2 6.2C3.5 8 2 12 2 12s3.6 6 10 6c1.2 0 2.3-.2 3.3-.6"></path><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"></path></svg>
+            </button>
+          </span>
+        </label>
         <button class="btn primary full" type="submit">Sign In</button>
       </form>
       <?php if ($portal === 'customer'): ?>
@@ -61,5 +69,24 @@ $flash = getFlash();
     </div>
   </div>
 </div>
+<script>
+(() => {
+  const passwordInput = document.getElementById('login-password');
+  const toggle = document.querySelector('[data-password-toggle]');
+  if (!passwordInput || !toggle) return;
+
+  const eyeIcon = toggle.querySelector('[data-eye-icon]');
+  const eyeOffIcon = toggle.querySelector('[data-eye-off-icon]');
+
+  toggle.addEventListener('click', () => {
+    const showPassword = passwordInput.type === 'password';
+    passwordInput.type = showPassword ? 'text' : 'password';
+    toggle.setAttribute('aria-pressed', showPassword ? 'true' : 'false');
+    toggle.setAttribute('aria-label', showPassword ? 'Hide password' : 'Show password');
+    if (eyeIcon) eyeIcon.hidden = showPassword;
+    if (eyeOffIcon) eyeOffIcon.hidden = !showPassword;
+  });
+})();
+</script>
 </body>
 </html>
