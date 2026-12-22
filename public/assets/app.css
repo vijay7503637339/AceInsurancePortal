@@ -2075,10 +2075,10 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
 .policies-table th:nth-child(23),.policies-table td:nth-child(23),
 .policies-table th:nth-child(24),.policies-table td:nth-child(24){width:140px;min-width:140px;white-space:nowrap}
 .policies-table th:nth-child(25),.policies-table td:nth-child(25){width:110px;min-width:110px}
-.policies-table .sticky-action-column{position:static;right:auto;z-index:auto;width:130px;min-width:130px;max-width:130px;box-shadow:none;border-left:0;background:#fff}
-.policies-table thead .sticky-action-column{background:#f1f7fe}
+.policies-table .sticky-action-column{position:sticky;right:0;z-index:3;width:142px;min-width:142px;max-width:142px;background:#fff;box-shadow:-9px 0 14px rgba(22,43,74,.08);border-left:1px solid #e1e9f3;background-clip:padding-box}
+.policies-table thead .sticky-action-column{z-index:5;background:#f1f7fe}
 .policies-table tbody tr:hover .sticky-action-column{background:#fafcff}
-.policies-table td.actions{display:table-cell;white-space:nowrap}
+.policies-table td.actions{display:flex;align-items:center;gap:7px;white-space:nowrap}
 @media(max-width:700px){
  .policies-table th,.policies-table td{padding:10px 11px}
 }
