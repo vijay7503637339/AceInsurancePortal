@@ -550,8 +550,8 @@ if (
                             'products_completed_operations_aggregate'=>'Products - Completed Operations Aggregate'
                         ],
                         'automobile_liability'=>['combined_single_limit'=>'Combined Single Limit'],
-                        'physical_damage'=>['amount'=>'Physical Damage Amount / Limit'],
-                        'motor_truck_cargo'=>['amount'=>'Motor Truck Cargo Amount / Limit'],
+                        'physical_damage'=>['description'=>'Physical Damage Description'],
+                        'motor_truck_cargo'=>['description'=>'Motor Truck Cargo Description'],
                         'umbrella_liability'=>['deductible_retention_amount'=>'Deductible / Retention Amount'],
                         'excess_liability'=>['deductible_retention_amount'=>'Deductible / Retention Amount']
                     ];
@@ -563,9 +563,13 @@ if (
 
                     $amountChanges = [];
                     foreach ($fieldLabels[$coverageKey] as $field=>$label) {
-                        $rawAmount = trim((string)($submittedAmounts[$field] ?? ''));
-                        if ($rawAmount === '') continue;
-                        $newValue = endorsementAmount($rawAmount,$label);
+                        $rawValue = trim((string)($submittedAmounts[$field] ?? ''));
+                        if ($rawValue === '') continue;
+                        $isDescriptionField = $field === 'description'
+                            && in_array($coverageKey,['physical_damage','motor_truck_cargo'],true);
+                        $newValue = $isDescriptionField
+                            ? mb_substr($rawValue,0,250)
+                            : endorsementAmount($rawValue,$label);
                         if ($coverageKey === 'commercial_general_liability') {
                             if (!is_array($coverageData[$coverageKey] ?? null)) $coverageData[$coverageKey] = [];
                             if (!is_array($coverageData[$coverageKey]['limits'] ?? null)) $coverageData[$coverageKey]['limits'] = [];
@@ -576,19 +580,21 @@ if (
                             $coverageData[$field] = $newValue;
                         } else {
                             if (!is_array($coverageData[$coverageKey] ?? null)) $coverageData[$coverageKey] = [];
-                            $oldValue = $coverageData[$coverageKey]['amount'] ?? null;
-                            $coverageData[$coverageKey]['amount'] = $newValue;
+                            $targetField = $isDescriptionField ? 'description' : 'amount';
+                            $oldValue = $coverageData[$coverageKey][$targetField] ?? null;
+                            $coverageData[$coverageKey][$targetField] = $newValue;
                         }
                         if ($oldValue !== null && (string)$oldValue === $newValue) continue;
                         $amountChanges[$field] = ['label'=>$label,'before'=>$oldValue,'after'=>$newValue];
                     }
-                    if (!$amountChanges) throw new InvalidArgumentException('Enter at least one new amount for the selected coverage. Leave other fields blank to keep their current values.');
+                    if (!$amountChanges) throw new InvalidArgumentException('Enter at least one new amount or description for the selected coverage. Leave the field blank to keep its current value.');
 
                     $pdo->prepare('UPDATE policies SET coverage_data = :data WHERE id = :id AND insured_id = :insured_id')
                         ->execute(['data'=>json_encode($coverageData,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),'id'=>(int)$policyId,'insured_id'=>$insuredId]);
                     $summaryParts = [];
                     foreach ($amountChanges as $change) $summaryParts[] = $change['label'].' from '.(string)($change['before'] ?? 'not set').' to '.$change['after'];
-                    $summary = 'Updated '.$coverageTypes[$coverageKey].' amounts on policy '.$policy['policy_number'].': '.implode('; ',$summaryParts).'.';
+                    $changeNoun = isset($amountChanges['description']) ? 'description' : 'amounts';
+                    $summary = 'Updated '.$coverageTypes[$coverageKey].' '.$changeNoun.' on policy '.$policy['policy_number'].': '.implode('; ',$summaryParts).'.';
                     $subjectType = 'policy';
                     $subjectId = (int)$policyId;
                     $before = ['amount_changes'=>array_map(static fn($change) => ['label'=>$change['label'],'value'=>$change['before']],$amountChanges),'coverage_data_snapshot'=>$coverageDataBefore];
@@ -1199,18 +1205,18 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
             </div>
 
             <div class="endorsement-coverage-subform" data-coverage-amount-form="physical_damage" hidden>
-              <h4>Physical Damage Limit</h4>
-              <label>Amount / Limit ($)
-                <input type="text" inputmode="decimal" data-amount-format name="coverage_amounts[amount]" value="<?=e((string)($form['coverage_amounts']['amount']??''))?>" placeholder="Leave blank to keep current">
-                <small class="endorsement-current-value">Current: <?=e((string)($selectedPolicyCoverageData['physical_damage']['amount']??'Not set'))?></small>
+              <h4>Physical Damage Description</h4>
+              <label>Description (enter amount/details here)
+                <input type="text" name="coverage_amounts[description]" maxlength="250" value="<?=e((string)($form['coverage_amounts']['description']??''))?>" placeholder="Enter amount or coverage details">
+                <small class="endorsement-current-value">Current Description: <?=e((string)($selectedPolicyCoverageData['physical_damage']['description']??'Not set'))?></small>
               </label>
             </div>
 
             <div class="endorsement-coverage-subform" data-coverage-amount-form="motor_truck_cargo" hidden>
-              <h4>Motor Truck Cargo Limit</h4>
-              <label>Amount / Limit ($)
-                <input type="text" inputmode="decimal" data-amount-format name="coverage_amounts[amount]" value="<?=e((string)($form['coverage_amounts']['amount']??''))?>" placeholder="Leave blank to keep current">
-                <small class="endorsement-current-value">Current: <?=e((string)($selectedPolicyCoverageData['motor_truck_cargo']['amount']??'Not set'))?></small>
+              <h4>Motor Truck Cargo Description</h4>
+              <label>Description (enter amount/details here)
+                <input type="text" name="coverage_amounts[description]" maxlength="250" value="<?=e((string)($form['coverage_amounts']['description']??''))?>" placeholder="Enter amount or coverage details">
+                <small class="endorsement-current-value">Current Description: <?=e((string)($selectedPolicyCoverageData['motor_truck_cargo']['description']??'Not set'))?></small>
               </label>
             </div>
 
@@ -1229,7 +1235,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
                 <small class="endorsement-current-value">Current: <?=e((string)($selectedPolicyCoverageData['deductible_retention_amount']??'Not set'))?></small>
               </label>
             </div>
-            <p class="endorsement-help">Update any number of amounts in one endorsement. Leave the fields you do not want to change blank.</p>
+            <p class="endorsement-help">Enter the new amount or description for the selected coverage. For Physical Damage and Motor Truck Cargo, enter the amount/details in the Description field. Leave blank to keep the current value.</p>
           </div>
         </section>
 
