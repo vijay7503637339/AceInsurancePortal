@@ -81,6 +81,36 @@ function customerCoverageAmount(mixed $value): string
     return '$' . number_format((float)$value, 0);
 }
 
+function customerPolicyCoverageDetails(array $policy, string $coverageType): array
+{
+    $decoded = json_decode((string)($policy['coverage_data'] ?? ''), true);
+    $details = is_array($decoded[$coverageType] ?? null) ? $decoded[$coverageType] : [];
+    if ($coverageType === 'automobile_liability') {
+        foreach (['policy_number','effective_date','expiration_date'] as $field) {
+            if (trim((string)($details[$field] ?? '')) === '') $details[$field] = $policy[$field] ?? '';
+        }
+    }
+    return $details;
+}
+
+function customerPolicyLabel(array $policy): string
+{
+    $decoded = json_decode((string)($policy['coverage_data'] ?? ''), true);
+    $types = is_array($decoded['insurance_types'] ?? null) ? array_values(array_unique(array_map('strval',$decoded['insurance_types']))) : [];
+    $labels = [
+        'commercial_general_liability'=>'CGL',
+        'automobile_liability'=>'Auto Liability',
+        'physical_damage'=>'Physical Damage',
+        'motor_truck_cargo'=>'Motor Truck Cargo',
+        'umbrella_liability'=>'Umbrella',
+        'excess_liability'=>'Excess',
+        'workers_compensation_employers_liability'=>'Workers Comp'
+    ];
+    $coverageSummary = [];
+    foreach ($types as $type) if (isset($labels[$type])) $coverageSummary[] = $labels[$type];
+    return 'Policy Record #' . (int)($policy['id'] ?? 0) . ($coverageSummary ? ' · ' . implode(', ',$coverageSummary) : '');
+}
+
 function customerCoverageCards(array $policy): array
 {
     $decoded = json_decode((string)($policy['coverage_data'] ?? ''), true);
@@ -350,7 +380,7 @@ if (!$insured) {
     exit('Insured profile not found. Please contact your agency.');
 }
 
-$q = db()->prepare('SELECT * FROM policies WHERE insured_id = :id ORDER BY effective_date DESC, id DESC');
+$q = db()->prepare('SELECT * FROM policies WHERE insured_id = :id ORDER BY id DESC');
 $q->execute(['id' => $insuredId]);
 $policies = $q->fetchAll();
 
@@ -364,7 +394,7 @@ if (isset($_GET['file'])) {
         http_response_code(404);
         exit('Certificate not found. Generate the preview again from your account.');
     }
-    $policyCheck = db()->prepare('SELECT policy_number FROM policies WHERE id = :id AND insured_id = :insured_id LIMIT 1');
+    $policyCheck = db()->prepare('SELECT id, policy_number, coverage_data FROM policies WHERE id = :id AND insured_id = :insured_id LIMIT 1');
     $policyCheck->execute(['id' => (int)$fileRecord['policy_id'], 'insured_id' => $insuredId]);
     $filePolicy = $policyCheck->fetch();
     $privatePath = APP_ROOT . '/storage/private/' . $fileId . '.pdf';
@@ -372,7 +402,10 @@ if (isset($_GET['file'])) {
         http_response_code(404);
         exit('Certificate file not found. Generate the preview again.');
     }
-    $safePolicy = preg_replace('/[^A-Za-z0-9_-]+/', '-', (string)$filePolicy['policy_number']) ?: 'policy';
+    $fileCoverage = json_decode((string)($filePolicy['coverage_data'] ?? ''), true);
+    $autoPolicyNumber = is_array($fileCoverage) ? trim((string)($fileCoverage['automobile_liability']['policy_number'] ?? '')) : '';
+    if ($autoPolicyNumber === '') $autoPolicyNumber = trim((string)($filePolicy['policy_number'] ?? ''));
+    $safePolicy = preg_replace('/[^A-Za-z0-9_-]+/', '-', $autoPolicyNumber !== '' ? $autoPolicyNumber : 'record-' . (string)$filePolicy['id']) ?: 'policy';
     $filename = 'certificate-' . trim($safePolicy, '-') . '.pdf';
     $download = (string)($_GET['download'] ?? '') === '1';
     header('Content-Type: application/pdf');
@@ -686,7 +719,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['certificate_action'])
             if (!$mailSent) {
                 throw new \RuntimeException('The PDF was generated, but Google Workspace SMTP could not send the email. Check the SMTP settings and App Password in config/mail.php.');
             }
-            audit('certificate_email_sent', 'policy', $currentPolicyId, 'Customer emailed certificate to broker for policy ' . (string)$selectedPolicy['policy_number']);
+            audit('certificate_email_sent', 'policy', $currentPolicyId, 'Customer emailed certificate for policy record #' . (int)$selectedPolicy['id']);
             $_SESSION['certificate_sent_modal'] = [
                 'customer_name' => (string)$insured['legal_name'],
                 'broker_emails' => implode(', ', $toEmails),
@@ -694,7 +727,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['certificate_action'])
                 'policy_id' => $currentPolicyId,
             ];
         } else {
-            audit('certificate_generated', 'policy', $currentPolicyId, 'Customer generated a certificate preview for policy ' . (string)$selectedPolicy['policy_number']);
+            audit('certificate_generated', 'policy', $currentPolicyId, 'Customer generated a certificate preview for policy record #' . (int)$selectedPolicy['id']);
             flash('success', 'Certificate preview generated from your policy records.');
         }
         redirect('/customer/index.php?tab=certificate&policy_id=' . $currentPolicyId . '&certificate_file=' . $fileId . '#certificate-preview');
@@ -817,7 +850,7 @@ $flash = getFlash();
                 <div class="policy-switcher" aria-label="Choose a policy">
                     <?php foreach ($policies as $p): ?>
                         <a class="policy-chip <?= (int)$p['id'] === (int)$selectedPolicy['id'] ? 'active' : '' ?>" href="<?= customerText(appUrl('/customer/index.php?tab=policies&policy_id='.(int)$p['id'])) ?>">
-                            <strong><?= customerText($p['policy_number']) ?></strong><span><?= customerText($p['business_line'] ?? 'Insurance policy') ?></span>
+                            <strong><?= customerText(customerPolicyLabel($p)) ?></strong><span><?= customerText($p['business_line'] ?? 'Insurance policy') ?></span>
                         </a>
                     <?php endforeach; ?>
                 </div>
@@ -956,8 +989,8 @@ $flash = getFlash();
             <section class="panel customer-placeholder"><div class="empty-icon">▧</div><h2>No policy available</h2><p class="muted">A certificate can be generated after your agency adds a policy to your account.</p></section>
         <?php else: ?>
             <div class="certificate-topline">
-                <div><p class="eyebrow">CERTIFICATE OF INSURANCE</p><h2><?= customerText($selectedPolicy['policy_number']) ?></h2><p class="muted"><?= customerText($selectedPolicy['insurer_a_name'] ?: ($selectedPolicy['carrier_name'] ?: 'Insurance company not provided')) ?> · <?= customerDate($selectedPolicy['effective_date']) ?> – <?= customerDate($selectedPolicy['expiration_date']) ?></p></div>
-                <?php if (count($policies) > 1): ?><form method="get" class="policy-select-form"><input type="hidden" name="tab" value="certificate"><label for="certificate-policy">Policy</label><select id="certificate-policy" name="policy_id" onchange="this.form.submit()"><?php foreach ($policies as $policyOption): ?><option value="<?= (int)$policyOption['id'] ?>" <?= (int)$policyOption['id'] === (int)$selectedPolicy['id'] ? 'selected' : '' ?>><?= customerText($policyOption['policy_number']) ?> · <?= customerText($policyOption['business_line'] ?? 'Policy') ?></option><?php endforeach; ?></select></form><?php endif; ?>
+                <div><p class="eyebrow">CERTIFICATE OF INSURANCE</p><h2><?= customerText(customerPolicyLabel($selectedPolicy)) ?></h2><p class="muted"><?= customerText($selectedPolicy['insurer_a_name'] ?: ($selectedPolicy['carrier_name'] ?: 'Insurance company not provided')) ?> · Policy numbers and periods are shown separately for each selected coverage.</p></div>
+                <?php if (count($policies) > 1): ?><form method="get" class="policy-select-form"><input type="hidden" name="tab" value="certificate"><label for="certificate-policy">Policy</label><select id="certificate-policy" name="policy_id" onchange="this.form.submit()"><?php foreach ($policies as $policyOption): ?><option value="<?= (int)$policyOption['id'] ?>" <?= (int)$policyOption['id'] === (int)$selectedPolicy['id'] ? 'selected' : '' ?>><?= customerText(customerPolicyLabel($policyOption)) ?></option><?php endforeach; ?></select></form><?php endif; ?>
             </div>
             <div class="certificate-layout">
                 <section class="panel certificate-form-panel">
@@ -999,12 +1032,13 @@ $flash = getFlash();
             <section class="panel customer-placeholder"><div class="empty-icon">▣</div><h2>No policy available</h2><p class="muted">Your agency needs to add a policy before cab cards can be generated.</p><a class="btn primary" href="<?= customerText(appUrl('/customer/index.php?tab=policies')) ?>">View Policies</a></section>
         <?php else: ?>
             <div class="cab-card-toolbar">
-                <div><p class="eyebrow">INSURANCE IDENTIFICATION CARDS</p><h2>Cab Cards <span class="count-pill"><?= count($vehicles) ?></span></h2><p class="muted">Policy <?= customerText($selectedPolicy['policy_number']) ?> · <?= customerDate($selectedPolicy['effective_date']) ?> – <?= customerDate($selectedPolicy['expiration_date']) ?></p></div>
+                <?php $autoCabPolicy = customerPolicyCoverageDetails($selectedPolicy, 'automobile_liability'); ?>
+                <div><p class="eyebrow">INSURANCE IDENTIFICATION CARDS</p><h2>Cab Cards <span class="count-pill"><?= count($vehicles) ?></span></h2><p class="muted">Automobile Liability Policy <?= customerText($autoCabPolicy['policy_number'] ?: 'number not added') ?> · <?= customerDate($autoCabPolicy['effective_date'] ?? null) ?> – <?= customerDate($autoCabPolicy['expiration_date'] ?? null) ?></p></div>
                 <?php if ($vehicles): ?><a class="btn primary cab-card-download-all" href="<?= customerText(appUrl('/customer/index.php?tab=cab-card&policy_id='.(int)$selectedPolicy['id'].'&cab_cards_all=1&download=1')) ?>">↓ Download All Cab Cards</a><?php endif; ?>
             </div>
 
             <?php if (count($policies) > 1): ?>
-                <form method="get" class="cab-card-policy-select"><input type="hidden" name="tab" value="cab-card"><label for="cab-card-policy">Select policy</label><select id="cab-card-policy" name="policy_id" onchange="this.form.submit()"><?php foreach ($policies as $policyOption): ?><option value="<?= (int)$policyOption['id'] ?>" <?= (int)$policyOption['id'] === (int)$selectedPolicy['id'] ? 'selected' : '' ?>><?= customerText($policyOption['policy_number']) ?> · <?= customerText($policyOption['business_line'] ?? 'Policy') ?></option><?php endforeach; ?></select></form>
+                <form method="get" class="cab-card-policy-select"><input type="hidden" name="tab" value="cab-card"><label for="cab-card-policy">Select policy</label><select id="cab-card-policy" name="policy_id" onchange="this.form.submit()"><?php foreach ($policies as $policyOption): ?><option value="<?= (int)$policyOption['id'] ?>" <?= (int)$policyOption['id'] === (int)$selectedPolicy['id'] ? 'selected' : '' ?>><?= customerText(customerPolicyLabel($policyOption)) ?></option><?php endforeach; ?></select></form>
             <?php endif; ?>
 
             <?php if (!$vehicles): ?>
@@ -1026,7 +1060,7 @@ $flash = getFlash();
                                     <div><span>Make/Model</span><strong><?= customerText($cabMakeModel ?: '—') ?></strong></div>
                                     <div><span>Year</span><strong><?= customerText($vehicle['model_year'] ?? '—') ?></strong></div>
                                 </div>
-                                <div class="cab-detail"><span>Policy</span><strong><?= customerText($selectedPolicy['policy_number']) ?></strong></div>
+                                <div class="cab-detail"><span>Automobile Liability Policy</span><strong><?= customerText($autoCabPolicy['policy_number'] ?: 'Not added') ?></strong></div>
                                 <div class="cab-card-actions">
                                     <a class="btn secondary" href="<?= customerText(appUrl($cabBaseUrl).'#toolbar=0&navpanes=0&scrollbar=0&view=FitH') ?>" target="_blank" rel="noopener">◉ View Cab Card</a>
                                     <a class="btn cab-print" href="<?= customerText(appUrl($cabBaseUrl).'#toolbar=0&navpanes=0&scrollbar=0&view=FitH') ?>" target="_blank" rel="noopener">▣ Print Card</a>
