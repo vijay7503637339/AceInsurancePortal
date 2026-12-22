@@ -117,6 +117,107 @@ $renderTree = function ($data) use (&$renderTree, $label, $display, $coverageLab
     }
     return $html . '</div>';
 };
+
+/*
+ * The database stores one policy record with one or more selected coverage types.
+ * For this customer profile, each selected coverage is presented as an individual
+ * policy entry, while preserving the parent policy ID for edit actions.
+ */
+$policyCoverageEntries = [];
+foreach ($policies as $policy) {
+    $coverageRoot = is_array($policy['coverage_details'] ?? null) ? $policy['coverage_details'] : [];
+    $coverageTypes = is_array($coverageRoot['insurance_types'] ?? null)
+        ? array_values(array_unique(array_filter(array_map('strval', $coverageRoot['insurance_types']), static fn(string $type): bool => $type !== '')))
+        : [];
+
+    // Keep older policy records visible even if no insurance type was saved.
+    $entryTypes = $coverageTypes ?: [null];
+    foreach ($entryTypes as $coverageIndex => $coverageType) {
+        $typeData = ($coverageType !== null && is_array($coverageRoot[$coverageType] ?? null))
+            ? $coverageRoot[$coverageType]
+            : [];
+
+        $coveragePolicyNumber = trim((string)($typeData['policy_number'] ?? ''));
+        if ($coveragePolicyNumber === '') {
+            $coveragePolicyNumber = trim((string)($policy['policy_number'] ?? ''));
+        }
+
+        $coverageEffectiveDate = trim((string)($typeData['effective_date'] ?? ''));
+        if ($coverageEffectiveDate === '') {
+            $coverageEffectiveDate = trim((string)($policy['effective_date'] ?? ''));
+        }
+        $coverageExpirationDate = trim((string)($typeData['expiration_date'] ?? ''));
+        if ($coverageExpirationDate === '') {
+            $coverageExpirationDate = trim((string)($policy['expiration_date'] ?? ''));
+        }
+
+        $carrierLetters = is_array($coverageRoot['insurance_carriers'] ?? null) ? $coverageRoot['insurance_carriers'] : [];
+        $carrierLetter = strtoupper(trim((string)($coverageType !== null ? ($carrierLetters[$coverageType] ?? 'A') : 'A')));
+        if (!preg_match('/^[A-F]$/', $carrierLetter)) $carrierLetter = 'A';
+        $carrierField = 'insurer_' . strtolower($carrierLetter);
+        $coverageCarrierName = trim((string)($policy[$carrierField . '_name'] ?? ''));
+        $coverageCarrierNaic = trim((string)($policy[$carrierField . '_naic'] ?? ''));
+        if ($coverageCarrierName === '' && $carrierLetter === 'A') {
+            $coverageCarrierName = trim((string)($policy['carrier_name'] ?? ''));
+        }
+
+        $coverageDetailTree = [];
+        if ($coverageType !== null) {
+            $optionsByType = is_array($coverageRoot['coverage_options'] ?? null) ? $coverageRoot['coverage_options'] : [];
+            $selectedOptions = is_array($optionsByType[$coverageType] ?? null) ? $optionsByType[$coverageType] : [];
+            if ($selectedOptions) {
+                $coverageDetailTree['coverage_options'] = [$coverageType => array_values($selectedOptions)];
+            }
+
+            $typeDetails = $typeData;
+            unset($typeDetails['policy_number'], $typeDetails['effective_date'], $typeDetails['expiration_date']);
+            if ($typeDetails) $coverageDetailTree['coverage_details'] = $typeDetails;
+
+            // These fields are stored at the policy root but belong to a particular coverage.
+            if ($coverageType === 'automobile_liability' && trim((string)($coverageRoot['combined_single_limit'] ?? '')) !== '') {
+                $coverageDetailTree['combined_single_limit'] = $coverageRoot['combined_single_limit'];
+            }
+            if ($coverageType === 'commercial_general_liability' && trim((string)($coverageRoot['aggregate_other_description'] ?? '')) !== '') {
+                $coverageDetailTree['aggregate_other_description'] = $coverageRoot['aggregate_other_description'];
+            }
+            if (in_array($coverageType, ['umbrella_liability', 'excess_liability'], true) && trim((string)($coverageRoot['deductible_retention_amount'] ?? '')) !== '') {
+                $coverageDetailTree['deductible_retention_amount'] = $coverageRoot['deductible_retention_amount'];
+            }
+            if ($coverageType === 'workers_compensation_employers_liability') {
+                if (trim((string)($coverageRoot['workers_compensation_other_text'] ?? '')) !== '') {
+                    $coverageDetailTree['workers_compensation_other_text'] = $coverageRoot['workers_compensation_other_text'];
+                }
+                if (trim((string)($coverageRoot['workers_compensation_excluded'] ?? '')) !== '') {
+                    $coverageDetailTree['workers_compensation_excluded'] = $coverageRoot['workers_compensation_excluded'];
+                }
+            }
+        } else {
+            // For legacy rows, keep the full saved coverage data available in the details drawer.
+            $coverageDetailTree = $coverageRoot;
+        }
+
+        $policyCoverageEntries[] = [
+            'policy' => $policy,
+            'coverage_type' => $coverageType,
+            'coverage_label' => $coverageType !== null
+                ? ($coverageLabelMap[$coverageType] ?? ucwords(str_replace('_', ' ', $coverageType)))
+                : (trim((string)($policy['business_line'] ?? '')) ?: 'Insurance Policy'),
+            'policy_number' => $coveragePolicyNumber,
+            'effective_date' => $coverageEffectiveDate,
+            'expiration_date' => $coverageExpirationDate,
+            'carrier_name' => $coverageCarrierName,
+            'carrier_naic' => $coverageCarrierNaic,
+            'detail_tree' => $coverageDetailTree,
+            // Linked vehicles/drivers belong to the parent policy record; show them once.
+            'show_related' => $coverageIndex === 0,
+        ];
+    }
+}
+$policyCoverageCount = count($policyCoverageEntries);
+$activePolicyCoverageCount = count(array_filter(
+    $policyCoverageEntries,
+    static fn(array $entry): bool => strtolower((string)($entry['policy']['status'] ?? '')) === 'active'
+));
 ?>
 <!doctype html>
 <html lang="en">
@@ -137,7 +238,7 @@ $renderTree = function ($data) use (&$renderTree, $label, $display, $coverageLab
 <div class="insured-detail-stats">
 <div class="insured-detail-stat"><span>Vehicles</span><strong><?=count($vehicles)?></strong><small><?=count(array_filter($vehicles,static fn($v)=>($v['status']??'')==='active'))?> active</small></div>
 <div class="insured-detail-stat"><span>Drivers</span><strong><?=count($drivers)?></strong><small><?=count(array_filter($drivers,static fn($d)=>($d['status']??'')==='active'))?> active</small></div>
-<div class="insured-detail-stat"><span>Policies</span><strong><?=count($policies)?></strong><small><?=count(array_filter($policies,static fn($p)=>($p['status']??'')==='active'))?> active</small></div>
+<div class="insured-detail-stat"><span>Policies</span><strong><?=$policyCoverageCount?></strong><small><?=$activePolicyCoverageCount?> active</small></div>
 </div>
 <section class="panel insured-detail-section">
 <div class="insured-detail-section-heading"><div><span class="insured-detail-eyebrow">CUSTOMER</span><h2>Insured Information</h2></div></div>
@@ -161,19 +262,31 @@ $renderTree = function ($data) use (&$renderTree, $label, $display, $coverageLab
 <?php endforeach;?></tbody></table></div><?php else:?><p class="insured-detail-empty">No drivers are registered for this customer.</p><?php endif;?>
 </section>
 <section class="insured-detail-section insured-detail-policies-section">
-<div class="insured-detail-section-heading"><div><span class="insured-detail-eyebrow">INSURANCE</span><h2>Policies</h2></div><span class="count-pill"><?=count($policies)?> total</span></div>
-<?php if($policies):foreach($policies as $policy):$policyCoverages=$policy['coverage_details'];$selectedTypes=is_array($policyCoverages['insurance_types']??null)?$policyCoverages['insurance_types']:[];?>
+<div class="insured-detail-section-heading"><div><span class="insured-detail-eyebrow">INSURANCE</span><h2>Policies</h2></div><span class="count-pill"><?=$policyCoverageCount?> total</span></div>
+<?php if($policyCoverageEntries):foreach($policyCoverageEntries as $coverageEntry):$policy=$coverageEntry['policy'];?>
 <article class="panel insured-detail-policy-card">
-<header class="insured-detail-policy-header"><div><span class="insured-detail-eyebrow">POLICY #<?=(int)$policy['id']?></span><h3><?=e((string)$policy['policy_number'])?></h3><p><?=e((string)($policy['business_line']?:'Insurance Policy'))?></p></div><div class="insured-detail-policy-actions"><span class="status-pill <?=strtolower((string)$policy['status'])==='active'?'is-active':'is-inactive'?>"><?=e(ucfirst((string)$policy['status']))?></span><a class="btn light small-btn" href="<?=e(appUrl('/agency/crud.php?entity=policies&action=edit&id='.(int)$policy['id']))?>">Edit Policy</a></div></header>
+<header class="insured-detail-policy-header"><div><span class="insured-detail-eyebrow"><?=e($coverageEntry['coverage_label'])?></span><h3><?=e($coverageEntry['policy_number']!==''?$coverageEntry['policy_number']:'Policy number not added')?></h3><p><?=e($coverageEntry['coverage_label'])?><?=trim((string)($policy['business_line']??''))!==''?' · '.e((string)$policy['business_line']:'' )?></p></div><div class="insured-detail-policy-actions"><span class="status-pill <?=strtolower((string)$policy['status'])==='active'?'is-active':'is-inactive'?>"><?=e(ucfirst((string)$policy['status']))?></span><a class="btn light small-btn" href="<?=e(appUrl('/agency/crud.php?entity=policies&action=edit&id='.(int)$policy['id']))?>">Edit Policy</a></div></header>
 <div class="insured-detail-info-grid insured-detail-policy-grid">
-<?php foreach(['Insurer A'=>'insurer_a_name','Insurer A NAIC'=>'insurer_a_naic','Insurer B'=>'insurer_b_name','Insurer B NAIC'=>'insurer_b_naic','Insurer C'=>'insurer_c_name','Insurer C NAIC'=>'insurer_c_naic','Insurer D'=>'insurer_d_name','Insurer D NAIC'=>'insurer_d_naic','Insurer E'=>'insurer_e_name','Insurer E NAIC'=>'insurer_e_naic','Insurer F'=>'insurer_f_name','Insurer F NAIC'=>'insurer_f_naic','Broker Name'=>'broker_name','Finance Company'=>'finance_company','Effective Date'=>'effective_date','Expiration Date'=>'expiration_date','Written Premium'=>'written_premium','Estimated Fee'=>'estimated_fee','Estimated Tax'=>'estimated_tax','Total Premium'=>'total_premium','Certificate Number'=>'certificate_number','Revision Number'=>'revision_number','Carrier (Legacy)'=>'carrier_name','Notes'=>'notes'] as $fieldLabel=>$field):?>
-<div class="insured-detail-info-item"><span><?=e($fieldLabel)?></span><strong><?php if(in_array($field,['effective_date','expiration_date'],true)):?><?=e($date($policy[$field]??null))?><?php elseif(in_array($field,['written_premium','estimated_fee','estimated_tax','total_premium'],true)):?><?=$money($policy[$field]??null)?><?php else:?><?=e($display($policy[$field]??null))?><?php endif;?></strong></div>
+<div class="insured-detail-info-item"><span>Insurance Carrier</span><strong><?=e($display($coverageEntry['carrier_name']))?></strong></div>
+<div class="insured-detail-info-item"><span>NAIC</span><strong><?=e($display($coverageEntry['carrier_naic']))?></strong></div>
+<?php foreach(['Broker Name'=>'broker_name','Finance Company'=>'finance_company'] as $fieldLabel=>$field):?>
+<div class="insured-detail-info-item"><span><?=e($fieldLabel)?></span><strong><?=e($display($policy[$field]??null))?></strong></div>
+<?php endforeach;?>
+<div class="insured-detail-info-item"><span>Effective Date</span><strong><?=e($date($coverageEntry['effective_date']))?></strong></div>
+<div class="insured-detail-info-item"><span>Expiration Date</span><strong><?=e($date($coverageEntry['expiration_date']))?></strong></div>
+<?php foreach(['Written Premium'=>'written_premium','Estimated Fee'=>'estimated_fee','Estimated Tax'=>'estimated_tax','Total Premium'=>'total_premium'] as $fieldLabel=>$field):?>
+<div class="insured-detail-info-item"><span>Package <?=e($fieldLabel)?></span><strong><?=$money($policy[$field]??null)?></strong></div>
+<?php endforeach;?>
+<?php foreach(['Certificate Number'=>'certificate_number','Revision Number'=>'revision_number','Notes'=>'notes'] as $fieldLabel=>$field):?>
+<div class="insured-detail-info-item"><span><?=e($fieldLabel)?></span><strong><?=e($display($policy[$field]??null))?></strong></div>
 <?php endforeach;?>
 </div>
-<div class="insured-detail-subsection"><div class="insured-detail-section-heading"><h4>Policy Coverages</h4></div>
-<?php if($selectedTypes):?><div class="insured-detail-tags"><?php foreach($selectedTypes as $type):?><span><?=e($coverageLabelMap[$type]??ucwords(str_replace('_',' ',(string)$type)))?></span><?php endforeach;?></div><?php else:?><p class="insured-detail-empty">No coverage types have been selected for this policy.</p><?php endif;?>
-<?php if($policyCoverages):?><details class="insured-detail-coverage-details"><summary>View all coverage options, limits and saved coverage details</summary><?=$renderTree($policyCoverages)?></details><?php endif;?>
+<?php if($coverageEntry['detail_tree']):?>
+<div class="insured-detail-subsection"><div class="insured-detail-section-heading"><h4><?=e($coverageEntry['coverage_label'])?> Details</h4></div>
+<details class="insured-detail-coverage-details"><summary>View coverage options, limits and saved details</summary><?=$renderTree($coverageEntry['detail_tree'])?></details>
 </div>
+<?php endif;?>
+<?php if($coverageEntry['show_related']):?>
 <div class="insured-detail-related-grid">
 <div class="insured-detail-subsection"><div class="insured-detail-section-heading"><h4>Vehicles on this Policy</h4><span class="count-pill"><?=count($policy['linked_vehicles'])?></span></div>
 <?php if($policy['linked_vehicles']):?><ul class="insured-detail-related-list"><?php foreach($policy['linked_vehicles'] as $vehicle):?><li><strong><?=e((string)$vehicle['vin'])?></strong><span><?=e(trim((string)($vehicle['model_year']??'').' '.(string)($vehicle['make']??'').' '.(string)($vehicle['model']??'')))?></span></li><?php endforeach;?></ul><?php else:?><p class="insured-detail-empty">No vehicles are linked to this policy.</p><?php endif;?>
@@ -181,6 +294,7 @@ $renderTree = function ($data) use (&$renderTree, $label, $display, $coverageLab
 <div class="insured-detail-subsection"><div class="insured-detail-section-heading"><h4>Drivers on this Policy</h4><span class="count-pill"><?=count($policy['linked_drivers'])?></span></div>
 <?php if($policy['linked_drivers']):?><ul class="insured-detail-related-list"><?php foreach($policy['linked_drivers'] as $driver):?><li><strong><?=e((string)$driver['full_name'])?></strong><span><?=e((string)($driver['license_number']?:'License not provided'))?></span></li><?php endforeach;?></ul><?php else:?><p class="insured-detail-empty">No drivers are linked to this policy.</p><?php endif;?>
 </div></div>
+<?php endif;?>
 </article>
 <?php endforeach;else:?><div class="panel insured-detail-empty">No policies are registered for this customer.</div><?php endif;?>
 </section>
