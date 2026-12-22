@@ -2046,40 +2046,45 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
 }
 
 
-/* Policies list: keep insurer columns distinct and scroll the full table without sticky overlap. */
+/* Policies list: explicit widths for the current 23-column layout.
+   Order: S No, Insured, Coverage Status, A Name/NAIC ... F Name/NAIC,
+   Business Line, Broker, Finance Company, four premium amounts, Actions. */
 .policies-table-wrap{display:block;width:100%;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}
-.policies-table{width:4100px;min-width:4100px;table-layout:fixed;border-collapse:separate;border-spacing:0}
-.policies-table th,.policies-table td{box-sizing:border-box;white-space:normal;vertical-align:middle}
+.policies-table{width:3812px;min-width:3812px;table-layout:fixed;border-collapse:separate;border-spacing:0}
+.policies-table th,.policies-table td{box-sizing:border-box;white-space:normal;vertical-align:middle;line-height:1.45}
+.policies-table td:not(.sticky-action-column){overflow-wrap:anywhere;word-break:normal}
 .policies-table th:nth-child(1),.policies-table td:nth-child(1){width:60px;min-width:60px}
-.policies-table th:nth-child(2),.policies-table td:nth-child(2){width:180px;min-width:180px}
-/* Current order: S No, Insured Customer, Policy Status, then policy and insurer fields. */
-.policies-table th:nth-child(3),.policies-table td:nth-child(3){width:280px;min-width:280px;white-space:normal}
-.policies-table th:nth-child(4),.policies-table td:nth-child(4){width:190px;min-width:190px;overflow-wrap:anywhere;word-break:normal}
+.policies-table th:nth-child(2),.policies-table td:nth-child(2){width:230px;min-width:230px}
+.policies-table th:nth-child(3),.policies-table td:nth-child(3){width:280px;min-width:280px}
+/* Company-name columns: 4, 6, 8, 10, 12, 14. */
+.policies-table th:nth-child(4),.policies-table td:nth-child(4),
+.policies-table th:nth-child(6),.policies-table td:nth-child(6),
+.policies-table th:nth-child(8),.policies-table td:nth-child(8),
+.policies-table th:nth-child(10),.policies-table td:nth-child(10),
+.policies-table th:nth-child(12),.policies-table td:nth-child(12),
+.policies-table th:nth-child(14),.policies-table td:nth-child(14){width:220px;min-width:220px;overflow-wrap:anywhere;word-break:normal}
+/* NAIC columns: 5, 7, 9, 11, 13, 15. */
 .policies-table th:nth-child(5),.policies-table td:nth-child(5),
 .policies-table th:nth-child(7),.policies-table td:nth-child(7),
 .policies-table th:nth-child(9),.policies-table td:nth-child(9),
 .policies-table th:nth-child(11),.policies-table td:nth-child(11),
 .policies-table th:nth-child(13),.policies-table td:nth-child(13),
-.policies-table th:nth-child(15),.policies-table td:nth-child(15){width:190px;min-width:190px;overflow-wrap:anywhere;word-break:normal}
-.policies-table th:nth-child(6),.policies-table td:nth-child(6),
-.policies-table th:nth-child(8),.policies-table td:nth-child(8),
-.policies-table th:nth-child(10),.policies-table td:nth-child(10),
-.policies-table th:nth-child(12),.policies-table td:nth-child(12),
-.policies-table th:nth-child(14),.policies-table td:nth-child(14),
-.policies-table th:nth-child(16),.policies-table td:nth-child(16){width:115px;min-width:115px;white-space:nowrap}
+.policies-table th:nth-child(15),.policies-table td:nth-child(15){width:120px;min-width:120px;white-space:nowrap}
+/* Remaining text and financial columns. */
+.policies-table th:nth-child(16),.policies-table td:nth-child(16){width:180px;min-width:180px}
 .policies-table th:nth-child(17),.policies-table td:nth-child(17),
-.policies-table th:nth-child(18),.policies-table td:nth-child(18),
-.policies-table th:nth-child(19),.policies-table td:nth-child(19){width:160px;min-width:160px;overflow-wrap:anywhere}
+.policies-table th:nth-child(18),.policies-table td:nth-child(18){width:160px;min-width:160px}
+.policies-table th:nth-child(19),.policies-table td:nth-child(19),
 .policies-table th:nth-child(20),.policies-table td:nth-child(20),
-.policies-table th:nth-child(21),.policies-table td:nth-child(21){width:130px;min-width:130px;white-space:nowrap}
-.policies-table th:nth-child(22),.policies-table td:nth-child(22),
-.policies-table th:nth-child(23),.policies-table td:nth-child(23),
-.policies-table th:nth-child(24),.policies-table td:nth-child(24),
-.policies-table th:nth-child(25),.policies-table td:nth-child(25){width:140px;min-width:140px;white-space:nowrap}
+.policies-table th:nth-child(21),.policies-table td:nth-child(21),
+.policies-table th:nth-child(22),.policies-table td:nth-child(22){width:140px;min-width:140px;white-space:nowrap}
 .policies-table .sticky-action-column{position:sticky;right:0;z-index:3;width:142px;min-width:142px;max-width:142px;background:#fff;box-shadow:-9px 0 14px rgba(22,43,74,.08);border-left:1px solid #e1e9f3;background-clip:padding-box}
 .policies-table thead .sticky-action-column{z-index:5;background:#f1f7fe}
 .policies-table tbody tr:hover .sticky-action-column{background:#fafcff}
-.policies-table td.actions{display:flex;align-items:center;gap:7px;white-space:nowrap}
+/* Keep the Actions cell a real table cell so its width cannot disturb other columns. */
+.policies-table td.actions{display:table-cell;white-space:nowrap;vertical-align:middle}
+.policies-table td.actions>a{display:inline-block;margin-right:8px}
+.policies-table td.actions form{display:inline-block;margin:0}
 @media(max-width:700px){
  .policies-table th,.policies-table td{padding:10px 11px}
 }
