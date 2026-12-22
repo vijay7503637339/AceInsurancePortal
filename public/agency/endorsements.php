@@ -5,6 +5,7 @@ require dirname(__DIR__,2).'/app/bootstrap.php';
 use AcePortal\Auth;
 use AcePortal\Crud;
 use AcePortal\CoverageSelection;
+use AcePortal\PolicyCoverageStatus;
 
 $u = Auth::requireRoles(['admin','staff']);
 $error = null;
@@ -960,8 +961,8 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
           <div class="endorsement-section-heading"><div><span class="endorsement-step">STEP 2</span><h2>Choose Policy</h2><p>Each endorsement is attached to the selected policy.</p></div></div>
           <label>Policy
             <select name="policy_id" required>
-              <?php foreach($policies as $p):?>
-                <option value="<?=$p['id']?>" <?=((int)($form['policy_id']??$selectedPolicyId)===(int)$p['id'])?'selected':''?>><?=e($p['policy_number'].' · '.($p['business_line'] ?: 'Policy').' · '.ucfirst((string)$p['status']))?></option>
+              <?php foreach($policies as $p):$coverageStatusLabels=[];foreach(PolicyCoverageStatus::forPolicy($p) as $coverageType=>$coverageStatus)$coverageStatusLabels[]=PolicyCoverageStatus::shortLabel($coverageType).': '.ucfirst($coverageStatus);?>
+                <option value="<?=$p['id']?>" <?=((int)($form['policy_id']??$selectedPolicyId)===(int)$p['id'])?'selected':''?>><?=e($p['policy_number'].' · '.($p['business_line'] ?: 'Policy').($coverageStatusLabels?' · '.implode(' / ',$coverageStatusLabels):''))?></option>
               <?php endforeach;?>
             </select>
           </label>
