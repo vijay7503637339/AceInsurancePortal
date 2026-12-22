@@ -421,7 +421,7 @@ if (
                     foreach ($amountChanges as $change) {
                         $summaryParts[] = $change['label'].' from '.(string)($change['before'] ?? 'not set').' to '.$change['after'];
                     }
-                    $summary = 'Updated policy amounts on policy '.$policy['policy_number'].': '.implode('; ',$summaryParts).'.';
+                    $summary = 'Updated policy amounts on Policy Record #'.(int)$policy['id'].': '.implode('; ',$summaryParts).'.';
                     $subjectType = 'policy';
                     $subjectId = (int)$policyId;
                     $before = ['amount_changes'=>array_map(static fn($change) => ['label'=>$change['label'],'value'=>$change['before']],$amountChanges)];
@@ -440,7 +440,6 @@ if (
                         'policy_dates'=>['effective_date'=>$policy['effective_date'] ?? null,'expiration_date'=>$policy['expiration_date'] ?? null],
                         'coverage_data_snapshot'=>$coverageDataBefore
                     ];
-                    $policyDateUpdates = [];
                     if ($coverageKey === 'commercial_general_liability') {
                         $details = is_array($coverageData[$coverageKey] ?? null) ? $coverageData[$coverageKey] : [];
                         $policyNumber = trim((string)($_POST['coverage_add_cgl_policy_number'] ?? ''));
@@ -464,10 +463,14 @@ if (
                         }
                         $coverageData[$coverageKey] = $details;
                     } elseif ($coverageKey === 'automobile_liability') {
+                        $details = is_array($coverageData[$coverageKey] ?? null) ? $coverageData[$coverageKey] : [];
+                        $policyNumber = trim((string)($_POST['coverage_add_auto_policy_number'] ?? ''));
+                        if ($policyNumber !== '') $details['policy_number'] = mb_substr($policyNumber,0,100);
                         foreach (['effective_date'=>'Policy Start Date','expiration_date'=>'Policy End Date'] as $field=>$label) {
                             $rawDate = trim((string)($_POST['coverage_add_auto_'.$field] ?? ''));
-                            if ($rawDate !== '') $policyDateUpdates[$field] = endorsementDate($rawDate,'Automobile Liability '.$label);
+                            if ($rawDate !== '') $details[$field] = endorsementDate($rawDate,'Automobile Liability '.$label);
                         }
+                        $coverageData[$coverageKey] = $details;
                         $rawLimit = trim((string)($_POST['coverage_add_auto_combined_single_limit'] ?? ''));
                         if ($rawLimit !== '') $coverageData['combined_single_limit'] = endorsementAmount($rawLimit,'Automobile Liability — Combined Single Limit');
                     } else {
@@ -495,24 +498,20 @@ if (
 
                     $setParts = ['coverage_data = :data'];
                     $params = ['data'=>json_encode($coverageData,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),'id'=>(int)$policyId,'insured_id'=>$insuredId];
-                    foreach ($policyDateUpdates as $field=>$value) {
-                        $setParts[] = $field.' = :'.$field;
-                        $params[$field] = $value;
-                    }
-                    $pdo->prepare('UPDATE policies SET '.implode(', ',$setParts).' WHERE id = :id AND insured_id = :insured_id')->execute($params);
+                    $pdo->prepare('UPDATE policies SET coverage_data = :data WHERE id = :id AND insured_id = :insured_id')->execute($params);
 
                     $after = [
                         'insurance_types'=>$types,
                         'coverage'=>$coverageData[$coverageKey] ?? null,
                         'combined_single_limit'=>$coverageData['combined_single_limit'] ?? null,
                         'policy_dates'=>[
-                            'effective_date'=>$policyDateUpdates['effective_date'] ?? ($policy['effective_date'] ?? null),
-                            'expiration_date'=>$policyDateUpdates['expiration_date'] ?? ($policy['expiration_date'] ?? null)
+                            'effective_date'=>$coverageData[$coverageKey]['effective_date'] ?? null,
+                            'expiration_date'=>$coverageData[$coverageKey]['expiration_date'] ?? null
                         ],
                         'insurance_carrier'=>'A',
                         'coverage_data_snapshot'=>$coverageData
                     ];
-                    $summary = 'Added '.$coverageTypes[$coverageKey].' coverage on policy '.$policy['policy_number'].' with the submitted dates and limit details.';
+                    $summary = 'Added '.$coverageTypes[$coverageKey].' coverage to Policy Record #'.(int)$policy['id'].' with the submitted dates and limit details.';
                     $subjectType = 'policy';
                     $subjectId = (int)$policyId;
                     $detail = ['before'=>$before,'after'=>$after];
@@ -533,7 +532,7 @@ if (
                     $pdo->prepare('UPDATE policies SET coverage_data = :data WHERE id = :id AND insured_id = :insured_id')
                         ->execute(['data'=>json_encode($coverageData,JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR),'id'=>(int)$policyId,'insured_id'=>$insuredId]);
                     $after = ['insurance_types'=>$types,'coverage'=>$coverageData[$coverageKey] ?? null,'insurance_carrier'=>$coverageData['insurance_carriers'][$coverageKey] ?? null,'coverage_data_snapshot'=>$coverageData];
-                    $summary = 'Removed '.$coverageTypes[$coverageKey].' coverage on policy '.$policy['policy_number'].'.';
+                    $summary = 'Removed '.$coverageTypes[$coverageKey].' coverage from Policy Record #'.(int)$policy['id'].'.';
                     $subjectType = 'policy';
                     $subjectId = (int)$policyId;
                     $detail = ['before'=>$before,'after'=>$after];
@@ -594,7 +593,7 @@ if (
                     $summaryParts = [];
                     foreach ($amountChanges as $change) $summaryParts[] = $change['label'].' from '.(string)($change['before'] ?? 'not set').' to '.$change['after'];
                     $changeNoun = isset($amountChanges['description']) ? 'description' : 'amounts';
-                    $summary = 'Updated '.$coverageTypes[$coverageKey].' '.$changeNoun.' on policy '.$policy['policy_number'].': '.implode('; ',$summaryParts).'.';
+                    $summary = 'Updated '.$coverageTypes[$coverageKey].' '.$changeNoun.' on Policy Record #'.(int)$policy['id'].': '.implode('; ',$summaryParts).'.';
                     $subjectType = 'policy';
                     $subjectId = (int)$policyId;
                     $before = ['amount_changes'=>array_map(static fn($change) => ['label'=>$change['label'],'value'=>$change['before']],$amountChanges),'coverage_data_snapshot'=>$coverageDataBefore];
@@ -620,7 +619,7 @@ if (
                 'after'=>$after,
                 'detail'=>$detail,
                 'customer'=>['id'=>$insuredId,'name'=>$customer['legal_name'],'dot_number'=>$customer['dot_number']],
-                'policy'=>['id'=>(int)$policy['id'],'number'=>$policy['policy_number']]
+                'policy'=>['id'=>(int)$policy['id'],'record_label'=>'Policy Record #'.(int)$policy['id']]
             ];
             $q = $pdo->prepare("INSERT INTO endorsements (endorsement_number, insured_id, policy_id, category, action_type, subject_type, subject_record_id, summary, changes_json, status, actor_user_id, actor_role, email_to, email_status) VALUES (:number,:insured_id,:policy_id,:category,:action_type,:subject_type,:subject_id,:summary,:changes,:status,:actor_id,:actor_role,:email_to,:email_status)");
             $q->execute([
@@ -695,7 +694,7 @@ if (
                 $actionLabel = ucwords(str_replace(['_', '-'], ' ', $actionType));
                 $changeTypeLabel = trim($categoryLabel.' · '.$actionLabel, " ·");
                 $customerName = (string)($customer['legal_name'] ?? 'Customer');
-                $policyNumber = (string)($policy['policy_number'] ?? 'Not provided');
+                $policyNumber = 'Policy Record #'.(int)$policy['id'];
                 $dotNumber = trim((string)($customer['dot_number'] ?? ''));
 
                 // Plain-text fallback is retained for email clients that do not render HTML.
@@ -858,7 +857,7 @@ if ($pageMode === 'list') {
         $staffFilter = 0;
     }
 
-    $listSql = 'SELECT e.*, i.legal_name, i.dot_number, p.policy_number, u.full_name AS actor_name
+    $listSql = 'SELECT e.*, i.legal_name, i.dot_number, p.id AS linked_policy_id, u.full_name AS actor_name
                 FROM endorsements e
                 INNER JOIN insureds i ON i.id=e.insured_id
                 LEFT JOIN policies p ON p.id=e.policy_id
@@ -1113,13 +1112,13 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
             <div class="endorsement-coverage-subform" data-coverage-add-form="automobile_liability" hidden>
               <h4>Automobile Liability Details</h4>
               <label>Policy Number
-                <input type="text" value="<?=e((string)($selectedPolicy['policy_number']??''))?>" readonly>
+                <input type="text" name="coverage_add_auto_policy_number" maxlength="100" value="<?=e((string)($form['coverage_add_auto_policy_number']??($selectedPolicyCoverageData['automobile_liability']['policy_number']??$selectedPolicy['policy_number']??'')))?>">
               </label>
               <label>Policy Start Date
-                <input type="date" name="coverage_add_auto_effective_date" value="<?=e((string)($form['coverage_add_auto_effective_date']??($selectedPolicy['effective_date']??'')))?>">
+                <input type="date" name="coverage_add_auto_effective_date" value="<?=e((string)($form['coverage_add_auto_effective_date']??($selectedPolicyCoverageData['automobile_liability']['effective_date']??$selectedPolicy['effective_date']??'')))?>">
               </label>
               <label>Policy End Date
-                <input type="date" name="coverage_add_auto_expiration_date" value="<?=e((string)($form['coverage_add_auto_expiration_date']??($selectedPolicy['expiration_date']??'')))?>">
+                <input type="date" name="coverage_add_auto_expiration_date" value="<?=e((string)($form['coverage_add_auto_expiration_date']??($selectedPolicyCoverageData['automobile_liability']['expiration_date']??$selectedPolicy['expiration_date']??'')))?>">
               </label>
               <label>Combined Single Limit (Each Accident) ($)
                 <input type="text" inputmode="decimal" data-amount-format name="coverage_add_auto_combined_single_limit" value="<?=e((string)($form['coverage_add_auto_combined_single_limit']??($selectedPolicyCoverageData['combined_single_limit']??'')))?>" placeholder="0.00">
@@ -1283,7 +1282,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
             <tr>
               <td><strong><?=e($row['endorsement_number'])?></strong></td>
               <td><?=e($row['legal_name'])?><small class="endorsement-table-sub">DOT <?=e($row['dot_number'])?></small></td>
-              <td><?=e((string)($row['policy_number']??'—'))?></td>
+              <td><?=!empty($row['linked_policy_id'])?'Policy Record #'.(int)$row['linked_policy_id']:'—'?></td>
               <td><span class="endorsement-category-pill"><?=e(ucfirst((string)$row['category']))?></span><small class="endorsement-table-sub"><?=e($row['summary'])?></small></td>
               <td>
                 <?php $rowStatus = strtolower((string)($row['status'] ?? 'open')); if (!in_array($rowStatus, ['open','closed'], true)) $rowStatus = 'open'; ?>
