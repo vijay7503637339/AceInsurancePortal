@@ -929,12 +929,13 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
     <?php foreach(['insureds'=>'Insured Customers','vehicles'=>'Vehicles','policies'=>'Policies','drivers'=>'Drivers'] as $k=>$label):?>
       <a href="<?=e(appUrl('/agency/crud.php?entity='.$k))?>"><?=e($label)?></a>
     <?php endforeach;?>
-    <a href="<?=e(appUrl('/agency/endorsements.php'))?>" class="selected">Endorsements</a>
+    
     <?php if($u['role']==='admin'):?>
       <a href="<?=e(appUrl('/agency/own-company.php'))?>">Own Company</a>
       <a href="<?=e(appUrl('/agency/staff.php'))?>">Staff Accounts</a>
       <a href="<?=e(appUrl('/agency/audit-logs.php'))?>">Activity Logs</a>
     <?php endif;?>
+    <a href="<?=e(appUrl('/agency/endorsements.php'))?>" class="selected">Endorsements</a>
   </aside>
   <main class="main endorsement-main">
     <section class="endorsement-hero">
