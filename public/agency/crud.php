@@ -247,6 +247,7 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
    const field=label.dataset.vehicleField||'';
    const visible=!valueOnly||['vehicle_type','insured_id','value_amount'].includes(field);
    label.hidden=!visible;
+   label.style.display=visible?'':'none';
    label.querySelectorAll('input,select,textarea').forEach(control=>{
     control.disabled=!visible;
     control.required=valueOnly?(visible&&(field==='value_amount'||control.dataset.crudRequired==='1')):control.dataset.crudRequired==='1';
@@ -259,6 +260,7 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
   });
   form.querySelectorAll('[data-vehicle-dependent-section]').forEach(section=>{
    section.hidden=valueOnly;
+   section.style.display=valueOnly?'none':'';
    section.querySelectorAll('input,select,textarea,button').forEach(control=>{control.disabled=valueOnly;});
   });
  }
