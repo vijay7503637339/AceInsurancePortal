@@ -201,7 +201,7 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
   </div>
  </div>
 </div>
-<?php else: ?><label<?= $key==='vehicles'?' data-vehicle-field="'.e($f).'"':''?>><?=e($m[0])?><?php if($key==='vehicles'):?><span data-vehicle-required-indicator="<?=e($f)?>"><?=($m[2]||($valueOnlyVehicle&&$f==='value_amount'))?' *':''?></span><?php else:?><?=$m[2]?' *':''?><?php endif;?><?php if($m[1]==='insured_select'):?><select name="<?=e($f)?>" data-crud-required="<?=$m[2]?'1':'0'?>" <?=$m[2]?'required':''?><?=in_array($key,['vehicles','drivers'],true)&&$f==='insured_id'?' id="insured-customer-select"':''?>><option value="">Select insured customer</option><?php foreach($customers as $c):?><option value="<?=$c['id']?>" <?=(string)$v===(string)$c['id']?'selected':''?>><?=e($c['legal_name'].' (DOT '.$c['dot_number'].')')?></option><?php endforeach;?></select><?php elseif(str_starts_with($m[1],'select:')):?><select name="<?=e($f)?>" data-crud-required="<?=$m[2]?'1':'0'?>" <?=$m[2]?'required':''?>><option value="">Select</option><?php foreach(explode(',',substr($m[1],7)) as $o):$optionLabel=($key==='drivers'&&$f==='is_excluded')?((string)$o==='1'?'Yes':'No'):ucfirst($o);?><option value="<?=e($o)?>" <?=(string)$v===$o?'selected':''?>><?=e($optionLabel)?></option><?php endforeach;?></select><?php else:$isAmountField=$m[1]==='decimal';?><input type="<?=$isAmountField?'text':e($m[1])?>" name="<?=e($f)?>" value="<?=e(is_scalar($v)?(string)$v:'')?>" data-crud-required="<?=$m[2]?'1':'0'?>" <?=$isAmountField?'inputmode="decimal" data-amount-format':''?> <?=$m[2]?'required':''?>><?php endif;?></label><?php endif;?><?php endforeach;?>
+<?php else: ?><label<?= $key==='vehicles'?' data-vehicle-field="'.e($f).'"':''?>><?=e($m[0])?><?php if($key==='vehicles'):?><span data-vehicle-required-indicator="<?=e($f)?>" data-vehicle-required-default="<?=$m[2]?'1':'0'?>"><?=($m[2]||($valueOnlyVehicle&&$f==='value_amount'))?' *':''?></span><?php else:?><?=$m[2]?' *':''?><?php endif;?><?php if($m[1]==='insured_select'):?><select name="<?=e($f)?>" data-crud-required="<?=$m[2]?'1':'0'?>" <?=$m[2]?'required':''?><?=in_array($key,['vehicles','drivers'],true)&&$f==='insured_id'?' id="insured-customer-select"':''?>><option value="">Select insured customer</option><?php foreach($customers as $c):?><option value="<?=$c['id']?>" <?=(string)$v===(string)$c['id']?'selected':''?>><?=e($c['legal_name'].' (DOT '.$c['dot_number'].')')?></option><?php endforeach;?></select><?php elseif(str_starts_with($m[1],'select:')):?><select name="<?=e($f)?>" data-crud-required="<?=$m[2]?'1':'0'?>" <?=$m[2]?'required':''?>><option value="">Select</option><?php foreach(explode(',',substr($m[1],7)) as $o):$optionLabel=($key==='drivers'&&$f==='is_excluded')?((string)$o==='1'?'Yes':'No'):ucfirst($o);?><option value="<?=e($o)?>" <?=(string)$v===$o?'selected':''?>><?=e($optionLabel)?></option><?php endforeach;?></select><?php else:$isAmountField=$m[1]==='decimal';?><input type="<?=$isAmountField?'text':e($m[1])?>" name="<?=e($f)?>" value="<?=e(is_scalar($v)?(string)$v:'')?>" data-crud-required="<?=$m[2]?'1':'0'?>" <?=$isAmountField?'inputmode="decimal" data-amount-format':''?> <?=$m[2]?'required':''?>><?php endif;?></label><?php endif;?><?php endforeach;?>
 <?php if(in_array($key,['vehicles','drivers'],true)): ?>
 <div class="coverage-selection-manager" id="coverage-selection-manager"<?= $key==='vehicles'?' data-vehicle-dependent-section':''?>>
  <div class="coverage-selection-heading">
@@ -249,12 +249,11 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
    label.hidden=!visible;
    label.querySelectorAll('input,select,textarea').forEach(control=>{
     control.disabled=!visible;
-    control.required=valueOnly?field==='value_amount':control.dataset.crudRequired==='1';
+    control.required=valueOnly?(visible&&(field==='value_amount'||control.dataset.crudRequired==='1')):control.dataset.crudRequired==='1';
    });
    const indicator=label.querySelector('[data-vehicle-required-indicator]');
    if(indicator){
-    if(!indicator.dataset.vehicleRequiredDefault)indicator.dataset.vehicleRequiredDefault=indicator.textContent.trim()==='*'?'1':'0';
-    const required=valueOnly?field==='value_amount':indicator.dataset.vehicleRequiredDefault==='1';
+    const required=valueOnly?(field==='value_amount'||((field==='vehicle_type'||field==='insured_id')&&indicator.dataset.vehicleRequiredDefault==='1')):indicator.dataset.vehicleRequiredDefault==='1';
     indicator.textContent=required?' *':'';
    }
   });
