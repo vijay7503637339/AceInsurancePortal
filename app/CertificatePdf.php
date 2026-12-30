@@ -59,26 +59,30 @@ final class CertificatePdf
         ], static fn(string $v): bool => $v !== '');
         $insuredAddress = implode("\n", $addr);
 
-        $vehicleLines = [];
+        // ACORD Description of Operations: standard vehicles use only Year, Make, VIN and Value.
+        // Non-Owned Trailer and Trailer Interchange are kept separate for bottom-right placement.
+        $standardVehicleLines = [];
+        $specialVehicleLines = [];
         foreach ($vehicles as $v) {
-            $details = trim(implode(' ', array_filter([
-                trim((string)($v['model_year'] ?? '')),
-                trim((string)($v['make'] ?? '')),
-                trim((string)($v['model'] ?? '')),
-            ], static fn(string $x): bool => $x !== '')));
-            $line = trim((string)($v['vin'] ?? '')) ?: 'Vehicle';
-            if (trim((string)($v['unit_number'] ?? '')) !== '') $line .= ' (Unit ' . trim((string)$v['unit_number']) . ')';
-            if ($details !== '') $line .= ' - ' . $details;
+            $rawType = trim((string)($v['vehicle_type'] ?? ''));
+            $normalizedType = strtolower((string)(preg_replace('/[^a-z]/i', '', $rawType) ?? ''));
+            $valueText = self::formatVehicleValue($v['value_amount'] ?? null);
 
-            $coverageNames = CoverageSelection::labels($v['coverage_selections'] ?? []);
-            if ($coverageNames) $line .= ' (' . implode(', ', $coverageNames) . ')';
+            if (in_array($normalizedType, ['nonownedtrailer', 'trailerinterchange'], true)) {
+                $specialLabel = $normalizedType === 'trailerinterchange' ? 'TRAILER INTERCHANGE' : 'NON-OWNED TRAILER';
+                $specialVehicleLines[] = trim($specialLabel . ($valueText !== '' ? '   ' . $valueText : ''));
+                continue;
+            }
 
-            $vehicleLines[] = $line;
+            $parts = [];
+            foreach (['model_year', 'make', 'vin'] as $field) {
+                $fieldValue = trim((string)($v[$field] ?? ''));
+                if ($fieldValue !== '') $parts[] = $fieldValue;
+            }
+            if ($valueText !== '') $parts[] = $valueText;
+            $line = trim(implode(' ', $parts));
+            if ($line !== '') $standardVehicleLines[] = $line;
         }
-
-        // Description of Operations includes scheduled vehicles only, not driver records.
-        $operationsLines = [];
-        if ($vehicleLines) $operationsLines[] = 'Scheduled autos: ' . implode('; ', $vehicleLines);
         $coverage = [];
         if (!empty($policy['coverage_data'])) {
             $decoded = json_decode((string)$policy['coverage_data'], true);
@@ -144,7 +148,6 @@ final class CertificatePdf
             'effective_date' => $autoSelected ? self::dateValue($autoEffectiveDate) : '',
             'expiration_date' => $autoSelected ? self::dateValue($autoExpirationDate) : '',
             'combined_single_limit' => self::formatLimit(array_key_exists('combined_single_limit', $coverage) ? trim((string)$coverage['combined_single_limit']) : self::findCoverageValue($coverage, ['combined_single', 'combined_single_limit_each_accident'])),
-            'operations' => implode("\n", $operationsLines),
             'certificate_holder' => $holderText,
             'authorized_rep' => $signatureName,
         ];
@@ -153,9 +156,17 @@ final class CertificatePdf
         $pdf->SetMargins(0, 0, 0);
         $pdf->SetAutoPageBreak(false);
         $count = $pdf->setSourceFile($template);
+        $remainingVehicleLines = $standardVehicleLines;
+        $remainingSpecialVehicleLines = $specialVehicleLines;
+        $continuationPageSize = null;
         for ($n = 1; $n <= $count; $n++) {
             $tpl = $pdf->importPage($n);
             $size = $pdf->getTemplateSize($tpl);
+            $continuationPageSize = [
+                'orientation' => (string)$size['orientation'],
+                'width' => (float)$size['width'],
+                'height' => (float)$size['height'],
+            ];
             $pdf->AddPage($size['orientation'], [$size['width'], $size['height']]);
             $pdf->useTemplate($tpl);
             if ($n !== 1) continue;
@@ -268,7 +279,17 @@ final class CertificatePdf
             }
             self::draw($pdf, trim((string)($coverage['workers_compensation_other_text'] ?? '')), 184.0, 177.4, 24.0, 4.0, 5.0, 1);
 
-            self::draw($pdf,$data['operations'],7.8,203.3,196.0,17.0,5.8,5);
+            $descriptionUsage = self::drawVehicleDescription(
+                $pdf,
+                $remainingVehicleLines,
+                $remainingSpecialVehicleLines,
+                7.8,
+                203.3,
+                196.0,
+                17.0
+            );
+            $remainingVehicleLines = array_slice($remainingVehicleLines, $descriptionUsage['vehicles_used']);
+            $remainingSpecialVehicleLines = array_slice($remainingSpecialVehicleLines, $descriptionUsage['special_used']);
             self::draw($pdf,$data['certificate_holder'],7.8,233.5,98.0,22.0,7.0,5);
             if ($signaturePath !== '') {
                 // Only a validated filename from the private main-admin signature folder is used.
@@ -277,10 +298,197 @@ final class CertificatePdf
             self::draw($pdf,$data['authorized_rep'],109.5,254.0,96.0,5.0,6.5,1);
         }
 
+        if ($remainingVehicleLines || $remainingSpecialVehicleLines) {
+            $pageSize = $continuationPageSize ?? ['orientation' => 'P', 'width' => 215.9, 'height' => 279.4];
+            self::appendVehicleContinuationPages(
+                $pdf,
+                $remainingVehicleLines,
+                $remainingSpecialVehicleLines,
+                $pageSize,
+                $data['insured_name'],
+                trim((string)($policy['policy_number'] ?? $data['policy_number'])),
+                $data['certificate_number']
+            );
+        }
+
         $binary = $pdf->Output('S');
         if (!is_string($binary) || !str_starts_with($binary, '%PDF-')) throw new RuntimeException('PDF generation did not return a valid PDF.');
         if (file_put_contents($outputPath, $binary, LOCK_EX) === false) throw new RuntimeException('Could not save the generated certificate. Check storage permissions.');
         @chmod($outputPath, 0640);
+    }
+
+    /**
+     * Draws the vehicle schedule inside the ACORD Description of Operations box.
+     * Standard vehicles flow down the first column and then down the second column.
+     * Value-only trailer types are anchored at the bottom-right of the box.
+     *
+     * @return array{vehicles_used:int,special_used:int}
+     */
+    private static function drawVehicleDescription(
+        Fpdi $pdf,
+        array $vehicleLines,
+        array $specialLines,
+        float $x,
+        float $y,
+        float $width,
+        float $height
+    ): array {
+        $specialVisible = array_slice($specialLines, 0, 3);
+        $specialLineHeight = 3.55;
+        $rowHeight = 3.65;
+        $top = $y + 0.65;
+        $bottom = $y + $height - 0.30;
+        $specialTop = $bottom - (count($specialVisible) * $specialLineHeight);
+        $standardBottom = $specialVisible ? $specialTop - 0.45 : $bottom;
+        $rowsPerColumn = max(0, (int)floor(($standardBottom - $top) / $rowHeight));
+
+        $columnGap = 4.0;
+        $columnWidth = ($width - $columnGap) / 2;
+        $leftLines = array_slice($vehicleLines, 0, $rowsPerColumn);
+        $rightLines = array_slice($vehicleLines, $rowsPerColumn, $rowsPerColumn);
+        foreach ($leftLines as $index => $line) {
+            self::drawFitLine($pdf, (string)$line, $x, $top + ($index * $rowHeight), $columnWidth, $rowHeight, 5.8, 'L', 4.6);
+        }
+        foreach ($rightLines as $index => $line) {
+            self::drawFitLine($pdf, (string)$line, $x + $columnWidth + $columnGap, $top + ($index * $rowHeight), $columnWidth, $rowHeight, 5.8, 'L', 4.6);
+        }
+
+        foreach ($specialVisible as $index => $line) {
+            self::drawFitLine(
+                $pdf,
+                (string)$line,
+                $x + ($width * 0.48),
+                $specialTop + ($index * $specialLineHeight),
+                $width * 0.52,
+                $specialLineHeight,
+                5.7,
+                'R',
+                4.5
+            );
+        }
+
+        return [
+            'vehicles_used' => count($leftLines) + count($rightLines),
+            'special_used' => count($specialVisible),
+        ];
+    }
+
+    /**
+     * Add overflow vehicles on clean continuation pages so entries are never clipped
+     * or drawn over the Certificate Holder / Cancellation sections.
+     */
+    private static function appendVehicleContinuationPages(
+        Fpdi $pdf,
+        array $vehicleLines,
+        array $specialLines,
+        array $pageSize,
+        string $insuredName,
+        string $policyNumber,
+        string $certificateNumber
+    ): void {
+        $pageWidth = (float)($pageSize['width'] ?? 215.9);
+        $pageHeight = (float)($pageSize['height'] ?? 279.4);
+        $orientation = (string)($pageSize['orientation'] ?? 'P');
+        $continuationNumber = 1;
+
+        while ($vehicleLines || $specialLines) {
+            // Keep a small special-trailer group at the bottom-right of every continuation sheet.
+            $specialChunk = array_splice($specialLines, 0, 5);
+            $margin = 14.0;
+            $top = 43.0;
+            $bottom = $pageHeight - 17.0;
+            $specialLineHeight = 5.2;
+            $specialReserve = $specialChunk
+                ? (count($specialChunk) * $specialLineHeight) + 5.0
+                : 0.0;
+            $standardBottom = $bottom - $specialReserve;
+            $rowHeight = 6.6;
+            $rowsPerColumn = max(1, (int)floor(($standardBottom - $top) / $rowHeight));
+            $pageCapacity = $rowsPerColumn * 2;
+            $vehicleChunk = array_splice($vehicleLines, 0, $pageCapacity);
+
+            $pdf->AddPage($orientation, [$pageWidth, $pageHeight]);
+            $pdf->SetFillColor(242, 246, 251);
+            $pdf->Rect(0, 0, $pageWidth, 35, 'F');
+            $pdf->SetTextColor(24, 43, 68);
+            $pdf->SetFont('Helvetica', 'B', 13);
+            $pdf->SetXY($margin, 12);
+            $pdf->Cell($pageWidth - (2 * $margin), 7, self::pdfText('DESCRIPTION OF OPERATIONS - VEHICLE SCHEDULE CONTINUED'), 0, 1, 'L');
+            $pdf->SetFont('Helvetica', '', 8.5);
+            $pdf->SetXY($margin, 22);
+            $pdf->Cell($pageWidth - (2 * $margin), 5, self::pdfText('Insured: ' . $insuredName), 0, 1, 'L');
+            $policyMeta = trim(($policyNumber !== '' ? 'Policy: ' . $policyNumber : '') . ($certificateNumber !== '' ? '    Certificate: ' . $certificateNumber : ''));
+            if ($policyMeta !== '') {
+                $pdf->SetXY($margin, 28);
+                $pdf->Cell($pageWidth - (2 * $margin), 4, self::pdfText($policyMeta), 0, 1, 'L');
+            }
+            $pdf->SetDrawColor(174, 187, 202);
+            $pdf->SetLineWidth(0.25);
+            $pdf->Line($margin, 36, $pageWidth - $margin, 36);
+
+            $columnGap = 8.0;
+            $columnWidth = ($pageWidth - (2 * $margin) - $columnGap) / 2;
+            $leftLines = array_slice($vehicleChunk, 0, $rowsPerColumn);
+            $rightLines = array_slice($vehicleChunk, $rowsPerColumn, $rowsPerColumn);
+            foreach ($leftLines as $index => $line) {
+                self::drawFitLine($pdf, (string)$line, $margin, $top + ($index * $rowHeight), $columnWidth, $rowHeight, 9.0, 'L', 7.2);
+            }
+            foreach ($rightLines as $index => $line) {
+                self::drawFitLine($pdf, (string)$line, $margin + $columnWidth + $columnGap, $top + ($index * $rowHeight), $columnWidth, $rowHeight, 9.0, 'L', 7.2);
+            }
+
+            if ($specialChunk) {
+                $specialStart = $bottom - (count($specialChunk) * $specialLineHeight);
+                $pdf->SetDrawColor(205, 214, 224);
+                $pdf->Line($pageWidth / 2, $specialStart - 2.0, $pageWidth - $margin, $specialStart - 2.0);
+                foreach ($specialChunk as $index => $line) {
+                    self::drawFitLine(
+                        $pdf,
+                        (string)$line,
+                        $pageWidth / 2,
+                        $specialStart + ($index * $specialLineHeight),
+                        ($pageWidth / 2) - $margin,
+                        $specialLineHeight,
+                        8.3,
+                        'R',
+                        7.0
+                    );
+                }
+            }
+
+            $pdf->SetTextColor(105, 119, 137);
+            $pdf->SetFont('Helvetica', '', 7);
+            $pdf->SetXY($margin, $pageHeight - 10);
+            $pdf->Cell($pageWidth - (2 * $margin), 4, self::pdfText('ACORD 25 vehicle schedule continuation - Page ' . (1 + $continuationNumber)), 0, 0, 'R');
+            $continuationNumber++;
+        }
+    }
+
+    private static function drawFitLine(
+        Fpdi $pdf,
+        string $text,
+        float $x,
+        float $y,
+        float $width,
+        float $height,
+        float $fontSize,
+        string $align = 'L',
+        float $minimumFontSize = 4.5
+    ): void {
+        $text = trim($text);
+        if ($text === '') return;
+        $encoded = self::pdfText($text);
+        if ($encoded === '') return;
+
+        $currentSize = $fontSize;
+        $pdf->SetFont('Helvetica', '', $currentSize);
+        while ($pdf->GetStringWidth($encoded) > $width && $currentSize > $minimumFontSize) {
+            $currentSize = max($minimumFontSize, $currentSize - 0.2);
+            $pdf->SetFont('Helvetica', '', $currentSize);
+        }
+        $pdf->SetTextColor(10, 10, 10);
+        $pdf->SetXY($x, $y);
+        $pdf->Cell($width, $height, $encoded, 0, 0, $align, false);
     }
 
     private static function hasOption(array $options, string $group, string $key): bool
@@ -296,6 +504,121 @@ final class CertificatePdf
         $pdf->SetLineWidth(0.42);
         $pdf->Line($centerX - ($size * 0.42), $centerY, $centerX - ($size * 0.08), $centerY + ($size * 0.36));
         $pdf->Line($centerX - ($size * 0.08), $centerY + ($size * 0.36), $centerX + ($size * 0.56), $centerY - ($size * 0.48));
+    }
+
+    private static function formatVehicleValue(mixed $value): string
+    {
+        if ($value === null || trim((string)$value) === '' || !is_numeric($value)) return '';
+        $amount = (float)$value;
+        $decimals = abs($amount - round($amount)) < 0.00001 ? 0 : 2;
+        return '
+    {
+        $value = trim(str_replace(['$', ',', ' '], '', $value));
+        if ($value === '' || !is_numeric($value)) return $value;
+        $decimals = str_contains($value, '.') ? 2 : 0;
+        return number_format((float)$value, $decimals, '.', ',');
+    }
+
+    public static function findCoverageValue(array $source, array $keys): string
+    {
+        $wanted = array_map(static fn(string $k): string => self::normalKey($k), $keys);
+        foreach ($source as $key => $value) {
+            if (in_array(self::normalKey((string)$key), $wanted, true) && is_scalar($value)) return trim((string)$value);
+            if (is_array($value)) {
+                $result = self::findCoverageValue($value, $keys);
+                if ($result !== '') return $result;
+            }
+        }
+        return '';
+    }
+
+    private static function normalKey(string $key): string
+    {
+        return strtolower((string)preg_replace('/[^a-z0-9]/i', '', $key));
+    }
+
+    private static function dateValue(mixed $value): string
+    {
+        if (!$value) return '';
+        $time = strtotime((string)$value);
+        return $time === false ? '' : date('m/d/Y', $time);
+    }
+
+    private static function pdfText(string $text): string
+    {
+        $out = @iconv('UTF-8', 'Windows-1252//TRANSLIT//IGNORE', $text);
+        return $out === false ? '' : $out;
+    }
+
+    private static function sub(string $text, int $start, int $length): string
+    {
+        if (function_exists('mb_substr')) return mb_substr($text, $start, $length, 'UTF-8');
+        $out = iconv_substr($text, $start, $length, 'UTF-8');
+        return $out === false ? substr($text, $start, $length) : $out;
+    }
+
+
+    /**
+     * Draw a single-line limit amount inside its value cell.
+     * centerY is the vertical center of the printed ACORD row; the currency
+     * symbol is already present in the source template, so only the amount
+     * is drawn here and it is right-aligned within the numeric cell.
+     */
+    private static function drawLimitValue(Fpdi $pdf, string $text, float $x, float $centerY, float $width, float $height = 4.1, float $size = 5.4): void
+    {
+        $text = trim($text);
+        if ($text === '') return;
+
+        $encoded = self::pdfText($text);
+        if ($encoded === '') return;
+
+        $fontSize = $size;
+        $pdf->SetFont('Helvetica', '', $fontSize);
+        while ($pdf->GetStringWidth($encoded) > $width && $fontSize > 4.2) {
+            $fontSize = max(4.2, $fontSize - 0.2);
+            $pdf->SetFont('Helvetica', '', $fontSize);
+        }
+
+        $pdf->SetTextColor(10, 10, 10);
+        $pdf->SetXY($x, $centerY - ($height / 2));
+        $pdf->Cell($width, $height, $encoded, 0, 0, 'L', false);
+    }
+
+    private static function draw(Fpdi $pdf, string $text, float $x, float $y, float $width, float $height, float $size = 7.0, int $maxLines = 2): void
+    {
+        if (trim($text) === '') return;
+        $pdf->SetFont('Helvetica', '', $size);
+        $pdf->SetTextColor(10, 10, 10);
+        $lines = [];
+        foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", $text)) as $paragraph) {
+            $words = preg_split('/\s+/', trim($paragraph)) ?: [];
+            if (!$words || $words === ['']) { $lines[] = ''; continue; }
+            $line = '';
+            foreach ($words as $word) {
+                $candidate = $line === '' ? $word : $line . ' ' . $word;
+                if ($pdf->GetStringWidth(self::pdfText($candidate)) <= $width || $line === '') $line = $candidate;
+                else { $lines[] = $line; $line = $word; }
+            }
+            $lines[] = $line;
+        }
+        $lineHeight = max(3.0, $size * 0.45);
+        $allowed = min($maxLines, max(1, (int)floor($height / $lineHeight)));
+        if (count($lines) > $allowed) {
+            $lines = array_slice($lines, 0, $allowed);
+            $last = array_pop($lines) ?? '';
+            while ($last !== '' && $pdf->GetStringWidth(self::pdfText($last . '...')) > $width) {
+                $chars = function_exists('mb_strlen') ? mb_strlen($last, 'UTF-8') : (iconv_strlen($last, 'UTF-8') ?: strlen($last));
+                $last = self::sub($last, 0, max(0, $chars - 1));
+            }
+            $lines[] = rtrim($last) . '...';
+        }
+        foreach ($lines as $index => $line) {
+            $pdf->SetXY($x, $y + ($index * $lineHeight));
+            $pdf->Cell($width, $lineHeight, self::pdfText($line), 0, 0, 'L', false);
+        }
+    }
+}
+ . number_format($amount, $decimals, '.', ',');
     }
 
     private static function formatLimit(string $value): string
