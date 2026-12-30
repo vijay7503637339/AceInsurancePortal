@@ -350,7 +350,7 @@ if (
                     $q = $pdo->prepare('SELECT * FROM vehicles WHERE id = :id');
                     $q->execute(['id' => $subjectId]);
                     $after = $q->fetch();
-                    $summary = ($before ? 'Reactivated previously removed ' : 'Added ').$vehicleType.' vehicle '.$vin.' for the selected customer and policy.';
+                    $summary = ($before ? 'Reactivated previously removed ' : 'Added ').$vehicleType.' vehicle (VIN '.$vin.') for the selected customer and policy.';
                     $detail = ['vehicle_before' => $before, 'vehicle_after' => $after, 'record_action' => $before ? 'reactivated' : 'added'];
                 } elseif ($actionType === 'remove' || $actionType === 'value_update') {
                     $subjectId = filter_var($_POST['vehicle_id'] ?? null, FILTER_VALIDATE_INT);
