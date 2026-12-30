@@ -70,12 +70,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <?php foreach (['insureds'=>'Insured Customers','vehicles'=>'Vehicles','policies'=>'Policies','drivers'=>'Drivers'] as $key=>$label): ?>
       <a href="<?=e(appUrl('/agency/crud.php?entity='.$key))?>"><?=e($label)?></a>
     <?php endforeach; ?>
+    <a href="<?=e(appUrl('/agency/endorsements.php'))?>">Endorsements</a>
     <?php if ($user['role'] === 'admin'): ?>
       <a href="<?=e(appUrl('/agency/own-company.php'))?>">Own Company</a>
       <a href="<?=e(appUrl('/agency/staff.php'))?>">Staff Accounts</a>
       <a href="<?=e(appUrl('/agency/audit-logs.php'))?>">Activity Logs</a>
     <?php endif; ?>
-    <a href="<?=e(appUrl('/agency/endorsements.php'))?>">Endorsements</a>
+    
   </aside>
   <main class="main change-password-main">
     <div class="page-title">
