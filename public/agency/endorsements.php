@@ -845,6 +845,7 @@ $endorsementRows = [];
 $staffOptions = [];
 $staffFilterRaw = filter_var($_GET['staff_id'] ?? 0, FILTER_VALIDATE_INT);
 $staffFilter = ($staffFilterRaw !== false && $staffFilterRaw !== null && $staffFilterRaw > 0) ? (int)$staffFilterRaw : 0;
+$endorsementSearch = trim((string)($_GET['q'] ?? ''));
 
 if ($pageMode === 'list') {
     // Keep inactive accounts available so past endorsements remain filterable.
@@ -866,9 +867,20 @@ if ($pageMode === 'list') {
                 LEFT JOIN policies p ON p.id=e.policy_id
                 LEFT JOIN users u ON u.id=e.actor_user_id';
     $listParams = [];
+    $listConditions = [];
     if ($staffFilter > 0) {
-        $listSql .= ' WHERE e.actor_user_id = :actor_id';
+        $listConditions[] = 'e.actor_user_id = :actor_id';
         $listParams['actor_id'] = $staffFilter;
+    }
+    if ($endorsementSearch !== '') {
+        $listConditions[] = '(e.endorsement_number LIKE :search_number OR i.legal_name LIKE :search_customer OR i.dot_number LIKE :search_dot OR CAST(e.policy_id AS CHAR) LIKE :search_policy OR e.category LIKE :search_category OR e.summary LIKE :search_summary OR u.full_name LIKE :search_staff OR e.changes_json LIKE :search_changes)';
+        $searchLike = '%' . $endorsementSearch . '%';
+        foreach (['search_number','search_customer','search_dot','search_policy','search_category','search_summary','search_staff','search_changes'] as $parameter) {
+            $listParams[$parameter] = $searchLike;
+        }
+    }
+    if ($listConditions) {
+        $listSql .= ' WHERE ' . implode(' AND ', $listConditions);
     }
     $listSql .= ' ORDER BY e.id DESC';
 
@@ -1258,12 +1270,15 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
     <?php else:?>
     <section class="panel endorsement-history-panel">
       <div class="endorsement-section-heading endorsement-history-heading">
-        <div><span class="endorsement-step">HISTORY</span><h2>Endorsement List</h2><p>All recorded endorsements across customers. Filter by the Admin or Staff member who processed them.</p></div>
+        <div><span class="endorsement-step">HISTORY</span><h2>Endorsement List</h2><p>Search endorsement records or filter by the Admin or Staff member who processed them.</p></div>
         <span class="endorsement-history-count"><?=number_format(count($endorsementRows))?> records</span>
       </div>
       <div class="endorsement-list-toolbar">
         <form method="get" action="<?=e(appUrl('/agency/endorsements.php'))?>" class="endorsement-filter-form">
           <input type="hidden" name="mode" value="list">
+          <label class="endorsement-search-field">Search
+            <input type="search" name="q" value="<?=e($endorsementSearch)?>" placeholder="Endorsement #, customer, DOT, policy, change...">
+          </label>
           <label>Processed By
             <select name="staff_id">
               <option value="0" <?=$staffFilter===0?'selected':''?>>All</option>
@@ -1273,7 +1288,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
             </select>
           </label>
           <button class="btn light" type="submit">Apply Filter</button>
-          <?php if($staffFilter>0):?><a class="btn light" href="<?=e(appUrl('/agency/endorsements.php'))?>">Clear</a><?php endif;?>
+          <?php if($staffFilter>0||$endorsementSearch!==''):?><a class="btn light" href="<?=e(appUrl('/agency/endorsements.php'))?>">Clear</a><?php endif;?>
         </form>
       </div>
       <div class="table-wrap">
@@ -1320,7 +1335,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
               </div></td>
             </tr>
           <?php endforeach;?>
-          <?php if(!$endorsementRows):?><tr><td colspan="9" class="muted endorsement-empty"><?=$staffFilter>0?'No endorsements were processed by the selected staff member.':'No endorsements have been processed yet.'?></td></tr><?php endif;?>
+          <?php if(!$endorsementRows):?><tr><td colspan="9" class="muted endorsement-empty"><?=($endorsementSearch!==''||$staffFilter>0)?'No endorsements match your search or filter.':'No endorsements have been processed yet.'?></td></tr><?php endif;?>
           </tbody>
         </table>
       </div>
