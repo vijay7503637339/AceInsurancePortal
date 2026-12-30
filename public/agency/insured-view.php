@@ -250,8 +250,9 @@ $activePolicyCoverageCount = count(array_filter(
 <aside class="sidebar">
 <a href="<?=e(appUrl('/agency/index.php'))?>">Dashboard</a><a href="<?=e(appUrl('/agency/finance.php'))?>">Finance Billing Manage</a><a href="<?=e(appUrl('/agency/claims.php'))?>">Claims Management</a>
 <?php foreach(['insureds'=>'Insured Customers','vehicles'=>'Vehicles','policies'=>'Policies','drivers'=>'Drivers'] as $key=>$module):?><a class="<?=$key==='insureds'?'selected':''?>" href="<?=e(appUrl('/agency/crud.php?entity='.$key))?>"><?=e($module)?></a><?php endforeach;?>
-<?php if($u['role']==='admin'):?><a href="<?=e(appUrl('/agency/own-company.php'))?>">Own Company</a><a href="<?=e(appUrl('/agency/staff.php'))?>">Staff Accounts</a><a href="<?=e(appUrl('/agency/audit-logs.php'))?>">Activity Logs</a><?php endif;?>
     <a href="<?=e(appUrl('/agency/endorsements.php'))?>">Endorsements</a>
+<?php if($u['role']==='admin'):?><a href="<?=e(appUrl('/agency/own-company.php'))?>">Own Company</a><a href="<?=e(appUrl('/agency/staff.php'))?>">Staff Accounts</a><a href="<?=e(appUrl('/agency/audit-logs.php'))?>">Activity Logs</a><?php endif;?>
+    
   </aside>
 <main class="main insured-detail-main">
 <?php if($flash):?><div class="alert <?=e((string)$flash['type'])?>"><?=e((string)$flash['message'])?></div><?php endif;?>
