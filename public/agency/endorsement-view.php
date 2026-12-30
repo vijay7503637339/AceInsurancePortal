@@ -154,9 +154,9 @@ $renderRecordCard = static function(string $heading, $record, string $recordType
         'status'=>'Status'
     ];
     $vehicleFields = [
+        'vehicle_type'=>'Vehicle Type',
         'vin'=>'VIN',
         'unit_number'=>'Unit Number',
-        'vehicle_type'=>'Vehicle Type',
         'make'=>'Make',
         'model'=>'Model',
         'model_year'=>'Model Year',
