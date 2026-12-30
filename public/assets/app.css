@@ -2170,3 +2170,6 @@ tbody tr:hover .sticky-action-column{background:#fafcff}
 /* Endorsement Add Vehicle: consistent Vehicle Type dropdown styling. */
 .endorsement-fields[data-category="vehicle"] select[name="vehicle_type"]{width:100%;min-width:0;min-height:43px;padding:10px 12px;border:1px solid #ccd9e9;border-radius:8px;background:#fff;color:#203653;font:inherit;font-size:13px}
 .endorsement-fields[data-category="vehicle"] select[name="vehicle_type"]:focus{border-color:#7592ba;outline:0;box-shadow:0 0 0 3px rgba(29,46,79,.1)}
+
+/* Keep Vehicle labels and their mandatory marker on the same line. */
+.crud-form [data-vehicle-field]>.crud-label-title{display:inline-flex;align-items:center;gap:3px;}
