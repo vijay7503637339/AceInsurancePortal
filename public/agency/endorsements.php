@@ -1064,7 +1064,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
             <label data-vehicle-add-field="vehicle_make">Make<input name="vehicle_make" maxlength="80" value="<?=e((string)($form['vehicle_make']??''))?>"></label>
             <label data-vehicle-add-field="vehicle_model">Model<input name="vehicle_model" maxlength="80" value="<?=e((string)($form['vehicle_model']??''))?>"></label>
             <label data-vehicle-add-field="vehicle_model_year">Model Year<input type="number" name="vehicle_model_year" min="1900" max="2100" value="<?=e((string)($form['vehicle_model_year']??''))?>"></label>
-            <label data-vehicle-add-field="vehicle_value_amount">Vehicle Value ($)<input type="text" inputmode="decimal" data-amount-format name="vehicle_value_amount" value="<?=e((string)($form['vehicle_value_amount']??''))?>"></label>
+            <label data-vehicle-add-field="vehicle_value_amount"><span class="endorsement-field-label-title">Vehicle Value ($)<span data-vehicle-value-required-marker hidden>*</span></span><input type="text" inputmode="decimal" data-amount-format name="vehicle_value_amount" value="<?=e((string)($form['vehicle_value_amount']??''))?>"></label>
 
             <input type="hidden" name="vehicle_coverage_selections_present" value="1">
             <div class="coverage-selection-manager endorsement-coverage-manager" data-vehicle-add-coverages>
@@ -1419,10 +1419,15 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
       label.querySelectorAll('input,select,textarea').forEach(function (control) {
         control.disabled = !sectionActive || !visible;
         control.required = sectionActive && visible && (valueOnly
-          ? field === 'vehicle_value_amount'
+          ? field === 'vehicle_value_amount' || control.hasAttribute('data-required')
           : control.hasAttribute('data-required'));
       });
     });
+    const valueRequiredMarker = section.querySelector('[data-vehicle-value-required-marker]');
+    if (valueRequiredMarker) {
+      valueRequiredMarker.hidden = !valueOnly;
+      valueRequiredMarker.style.display = valueOnly ? '' : 'none';
+    }
     const coverageManager = section.querySelector('[data-vehicle-add-coverages]');
     if (coverageManager) {
       coverageManager.hidden = valueOnly;
