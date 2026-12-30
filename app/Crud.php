@@ -2,6 +2,7 @@
 declare(strict_types=1);
 namespace AcePortal;
 final class Crud {
+ public const VEHICLE_TYPES = ['Truck','Trailer','Non-Owned Trailer','Trailer Interchange'];
  public const US_LICENSE_STATES = [
   'AL' => 'Alabama',
   'AK' => 'Alaska',
@@ -57,7 +58,7 @@ final class Crud {
  ];
  public const ENTITIES=[
  'insureds'=>['label'=>'Insured Customers','table'=>'insureds','fields'=>['legal_name'=>['Legal Name','text',true],'status'=>['DOT Status','select:active,inactive',true],'dba_name'=>['DBA Name','text',false],'dot_number'=>['DOT Number','text',true],'email'=>['Email','email',false],'phone'=>['Phone','text',false],'address_line1'=>['Address','text',false],'city'=>['City','text',false],'state'=>['State','text',false],'postal_code'=>['ZIP','text',false]]],
- 'vehicles'=>['label'=>'Vehicles','table'=>'vehicles','fields'=>['insured_id'=>['Insured Customer','insured_select',true],'vin'=>['VIN','text',true],'unit_number'=>['Unit Number','text',false],'vehicle_type'=>['Vehicle Type','text',false],'make'=>['Make','text',true],'model'=>['Model','text',false],'model_year'=>['Model Year','number',true],'value_amount'=>['Value','decimal',false],'status'=>['Status','select:active,inactive',true]]],
+ 'vehicles'=>['label'=>'Vehicles','table'=>'vehicles','fields'=>['vehicle_type'=>['Vehicle Type','select:Truck,Trailer,Non-Owned Trailer,Trailer Interchange',true],'insured_id'=>['Insured Customer','insured_select',true],'vin'=>['VIN','text',true],'unit_number'=>['Unit Number','text',false],'make'=>['Make','text',true],'model'=>['Model','text',false],'model_year'=>['Model Year','number',true],'value_amount'=>['Value','decimal',false],'status'=>['Status','select:active,inactive',true]]],
  'policies'=>['label'=>'Policies','table'=>'policies','fields'=>['insured_id'=>['Insured Customer','insured_select',true],'insurer_a_name'=>['Insurer A — Company Name','text',false],'insurer_a_naic'=>['Insurer A — NAIC Number','text',false],'insurer_b_name'=>['Insurer B — Company Name','text',false],'insurer_b_naic'=>['Insurer B — NAIC Number','text',false],'insurer_c_name'=>['Insurer C — Company Name','text',false],'insurer_c_naic'=>['Insurer C — NAIC Number','text',false],'insurer_d_name'=>['Insurer D — Company Name','text',false],'insurer_d_naic'=>['Insurer D — NAIC Number','text',false],'insurer_e_name'=>['Insurer E — Company Name','text',false],'insurer_e_naic'=>['Insurer E — NAIC Number','text',false],'insurer_f_name'=>['Insurer F — Company Name','text',false],'insurer_f_naic'=>['Insurer F — NAIC Number','text',false],'business_line'=>['Business Line','text',false],'broker_name'=>['Broker','text',false],'finance_company'=>['Finance Company','text',false],'written_premium'=>['Written Premium','decimal',false],'estimated_fee'=>['Estimated Fee','decimal',false],'estimated_tax'=>['Estimated Tax','decimal',false],'total_premium'=>['Total Premium','decimal',false],'status'=>['Status','select:draft,active,expired,cancelled',true]]],
  'drivers'=>['label'=>'Drivers','table'=>'drivers','fields'=>['insured_id'=>['Insured Customer','insured_select',true],'full_name'=>['Driver Name','text',true],'license_number'=>['License Number','text',false],'license_state'=>['License State','license_state',false],'date_of_birth'=>['Date of Birth','date',false],'is_excluded'=>['Excluded','select:0,1',true],'status'=>['Status','select:active,inactive',true]]]
  ];
