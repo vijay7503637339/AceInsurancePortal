@@ -66,7 +66,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <aside class="sidebar">
     <a href="<?=e(appUrl('/agency/index.php'))?>">Dashboard</a>
     <a href="<?=e(appUrl('/agency/finance.php'))?>">Finance Billing Manage</a>
-    <a href="<?=e(appUrl('/agency/claims.php'))?>">Claims Management</a><a href="<?=e(appUrl('/agency/endorsements.php'))?>">Endorsements</a>
+    <a href="<?=e(appUrl('/agency/claims.php'))?>">Claims Management</a>
     <?php foreach (['insureds'=>'Insured Customers','vehicles'=>'Vehicles','policies'=>'Policies','drivers'=>'Drivers'] as $key=>$label): ?>
       <a href="<?=e(appUrl('/agency/crud.php?entity='.$key))?>"><?=e($label)?></a>
     <?php endforeach; ?>
@@ -75,6 +75,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <a href="<?=e(appUrl('/agency/staff.php'))?>">Staff Accounts</a>
       <a href="<?=e(appUrl('/agency/audit-logs.php'))?>">Activity Logs</a>
     <?php endif; ?>
+    <a href="<?=e(appUrl('/agency/endorsements.php'))?>">Endorsements</a>
   </aside>
   <main class="main change-password-main">
     <div class="page-title">
