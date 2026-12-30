@@ -287,23 +287,30 @@ if (
                 }
             } elseif ($category === 'vehicle') {
                 if ($actionType === 'add') {
-                    $vehicleCoverageSelections = CoverageSelection::validate($_POST['vehicle_coverage_selections'] ?? []);
-                    $vehicleCoverageJson = json_encode($vehicleCoverageSelections, JSON_THROW_ON_ERROR);
-                    $vin = strtoupper(trim((string)($_POST['vehicle_vin'] ?? '')));
-                    $unit = trim((string)($_POST['vehicle_unit_number'] ?? ''));
                     $vehicleType = trim((string)($_POST['vehicle_type'] ?? ''));
                     if (!in_array($vehicleType, Crud::VEHICLE_TYPES, true)) throw new InvalidArgumentException('Select a valid vehicle type.');
-                    $make = trim((string)($_POST['vehicle_make'] ?? ''));
-                    $model = trim((string)($_POST['vehicle_model'] ?? ''));
-                    $year = trim((string)($_POST['vehicle_model_year'] ?? ''));
+                    $valueOnlyVehicle = Crud::isValueOnlyVehicleType($vehicleType);
+                    $vin = $valueOnlyVehicle ? '' : strtoupper(trim((string)($_POST['vehicle_vin'] ?? '')));
+                    $unit = $valueOnlyVehicle ? '' : trim((string)($_POST['vehicle_unit_number'] ?? ''));
+                    $make = $valueOnlyVehicle ? '' : trim((string)($_POST['vehicle_make'] ?? ''));
+                    $model = $valueOnlyVehicle ? '' : trim((string)($_POST['vehicle_model'] ?? ''));
+                    $year = $valueOnlyVehicle ? '' : trim((string)($_POST['vehicle_model_year'] ?? ''));
                     $rawValue = trim((string)($_POST['vehicle_value_amount'] ?? ''));
                     $value = $rawValue !== '' ? endorsementAmount($rawValue, 'Vehicle value') : null;
-                    if ($vin === '') throw new InvalidArgumentException('Enter the vehicle VIN.');
-                    if ($year !== '' && (!ctype_digit($year) || (int)$year < 1900 || (int)$year > 2100)) throw new InvalidArgumentException('Enter a valid vehicle model year.');
+                    $vehicleCoverageSelections = $valueOnlyVehicle
+                        ? []
+                        : CoverageSelection::validate($_POST['vehicle_coverage_selections'] ?? []);
+                    $vehicleCoverageJson = json_encode($vehicleCoverageSelections, JSON_THROW_ON_ERROR);
+                    if ($valueOnlyVehicle && $value === null) throw new InvalidArgumentException('Enter the vehicle value.');
+                    if (!$valueOnlyVehicle && $vin === '') throw new InvalidArgumentException('Enter the vehicle VIN.');
+                    if (!$valueOnlyVehicle && $year !== '' && (!ctype_digit($year) || (int)$year < 1900 || (int)$year > 2100)) throw new InvalidArgumentException('Enter a valid vehicle model year.');
 
-                    $existingQuery = $pdo->prepare('SELECT * FROM vehicles WHERE vin = :vin LIMIT 1 FOR UPDATE');
-                    $existingQuery->execute(['vin' => $vin]);
-                    $existingVehicle = $existingQuery->fetch();
+                    $existingVehicle = null;
+                    if ($vin !== '') {
+                        $existingQuery = $pdo->prepare('SELECT * FROM vehicles WHERE vin = :vin LIMIT 1 FOR UPDATE');
+                        $existingQuery->execute(['vin' => $vin]);
+                        $existingVehicle = $existingQuery->fetch() ?: null;
+                    }
                     if ($existingVehicle) {
                         if ((int)$existingVehicle['insured_id'] !== $insuredId) {
                             throw new InvalidArgumentException('This VIN is already registered to another insured customer.');
@@ -329,7 +336,7 @@ if (
                         $q = $pdo->prepare("INSERT INTO vehicles (insured_id, vin, unit_number, vehicle_type, make, model, model_year, value_amount, coverage_selections, status, created_by) VALUES (:insured_id, :vin, :unit_number, :vehicle_type, :make, :model, :model_year, :value_amount, :coverage_selections, 'active', :created_by)");
                         $q->execute([
                             'insured_id' => $insuredId,
-                            'vin' => $vin,
+                            'vin' => $vin !== '' ? $vin : null,
                             'unit_number' => $unit !== '' ? $unit : null,
                             'vehicle_type' => $vehicleType !== '' ? $vehicleType : null,
                             'make' => $make !== '' ? $make : null,
@@ -350,7 +357,7 @@ if (
                     $q = $pdo->prepare('SELECT * FROM vehicles WHERE id = :id');
                     $q->execute(['id' => $subjectId]);
                     $after = $q->fetch();
-                    $summary = ($before ? 'Reactivated previously removed ' : 'Added ').$vehicleType.' vehicle (VIN '.$vin.') for the selected customer and policy.';
+                    $summary = ($before ? 'Reactivated previously removed ' : 'Added ').$vehicleType.' vehicle'.($vin !== '' ? ' (VIN '.$vin.')' : ' (value '.$value.')').' for the selected customer and policy.';
                     $detail = ['vehicle_before' => $before, 'vehicle_after' => $after, 'record_action' => $before ? 'reactivated' : 'added'];
                 } elseif ($actionType === 'remove' || $actionType === 'value_update') {
                     $subjectId = filter_var($_POST['vehicle_id'] ?? null, FILTER_VALIDATE_INT);
@@ -1044,7 +1051,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
 
           <div class="endorsement-fields" data-category="vehicle" data-action="add" hidden>
             <h3>Add Vehicle</h3>
-            <label>Vehicle Type *
+            <label data-vehicle-add-field="vehicle_type">Vehicle Type *
               <select name="vehicle_type" data-required>
                 <option value="">Select vehicle type...</option>
                 <?php foreach(Crud::VEHICLE_TYPES as $vehicleTypeOption):?>
@@ -1052,15 +1059,15 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
                 <?php endforeach;?>
               </select>
             </label>
-            <label>VIN<input name="vehicle_vin" data-required maxlength="50" value="<?=e((string)($form['vehicle_vin']??''))?>"></label>
-            <label>Unit Number<input name="vehicle_unit_number" maxlength="40" value="<?=e((string)($form['vehicle_unit_number']??''))?>"></label>
-            <label>Make<input name="vehicle_make" maxlength="80" value="<?=e((string)($form['vehicle_make']??''))?>"></label>
-            <label>Model<input name="vehicle_model" maxlength="80" value="<?=e((string)($form['vehicle_model']??''))?>"></label>
-            <label>Model Year<input type="number" name="vehicle_model_year" min="1900" max="2100" value="<?=e((string)($form['vehicle_model_year']??''))?>"></label>
-            <label>Vehicle Value ($)<input type="text" inputmode="decimal" data-amount-format name="vehicle_value_amount" value="<?=e((string)($form['vehicle_value_amount']??''))?>"></label>
+            <label data-vehicle-add-field="vehicle_vin">VIN<input name="vehicle_vin" data-required maxlength="50" value="<?=e((string)($form['vehicle_vin']??''))?>"></label>
+            <label data-vehicle-add-field="vehicle_unit_number">Unit Number<input name="vehicle_unit_number" maxlength="40" value="<?=e((string)($form['vehicle_unit_number']??''))?>"></label>
+            <label data-vehicle-add-field="vehicle_make">Make<input name="vehicle_make" maxlength="80" value="<?=e((string)($form['vehicle_make']??''))?>"></label>
+            <label data-vehicle-add-field="vehicle_model">Model<input name="vehicle_model" maxlength="80" value="<?=e((string)($form['vehicle_model']??''))?>"></label>
+            <label data-vehicle-add-field="vehicle_model_year">Model Year<input type="number" name="vehicle_model_year" min="1900" max="2100" value="<?=e((string)($form['vehicle_model_year']??''))?>"></label>
+            <label data-vehicle-add-field="vehicle_value_amount">Vehicle Value ($)<input type="text" inputmode="decimal" data-amount-format name="vehicle_value_amount" value="<?=e((string)($form['vehicle_value_amount']??''))?>"></label>
 
             <input type="hidden" name="vehicle_coverage_selections_present" value="1">
-            <div class="coverage-selection-manager endorsement-coverage-manager">
+            <div class="coverage-selection-manager endorsement-coverage-manager" data-vehicle-add-coverages>
               <div class="coverage-selection-heading"><div><h3>Insurance Coverages</h3><p>Select all coverages that apply to this vehicle. You can choose more than one.</p></div><span class="count-pill"><?=count($vehicleCoverageSelectedKeys)?> selected</span></div>
               <div class="coverage-selection-options">
                 <?php foreach(CoverageSelection::LABELS as $coverageKey=>$coverageLabel):?>
@@ -1396,6 +1403,36 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
     });
   }
 
+  function updateVehicleAddFields() {
+    const section = form.querySelector('.endorsement-fields[data-category="vehicle"][data-action="add"]');
+    if (!section) return;
+    const typeControl = section.querySelector('[name="vehicle_type"]');
+    if (!typeControl) return;
+    const normalize = function (value) { return String(value || '').toLowerCase().replace(/[^a-z]/g, ''); };
+    const valueOnly = ['nonownedtrailer', 'trailerinterchange'].includes(normalize(typeControl.value));
+    const sectionActive = !section.hidden;
+    section.querySelectorAll('[data-vehicle-add-field]').forEach(function (label) {
+      const field = label.dataset.vehicleAddField || '';
+      const visible = !valueOnly || field === 'vehicle_type' || field === 'vehicle_value_amount';
+      label.hidden = !visible;
+      label.style.display = visible ? '' : 'none';
+      label.querySelectorAll('input,select,textarea').forEach(function (control) {
+        control.disabled = !sectionActive || !visible;
+        control.required = sectionActive && visible && (valueOnly
+          ? field === 'vehicle_value_amount'
+          : control.hasAttribute('data-required'));
+      });
+    });
+    const coverageManager = section.querySelector('[data-vehicle-add-coverages]');
+    if (coverageManager) {
+      coverageManager.hidden = valueOnly;
+      coverageManager.style.display = valueOnly ? 'none' : '';
+      coverageManager.querySelectorAll('input,select,textarea,button').forEach(function (control) {
+        control.disabled = !sectionActive || valueOnly;
+      });
+    }
+  }
+
   function render() {
     const cat = category();
     const previousAction = action.value;
@@ -1432,6 +1469,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
     if (statusReview) statusReview.textContent = statusSelect && statusSelect.selectedOptions[0] ? statusSelect.selectedOptions[0].textContent : 'Open';
     updateCoverageAmountFields();
     updateCoverageAddFields();
+    updateVehicleAddFields();
   }
 
   categories.forEach(function (item) {
@@ -1443,6 +1481,8 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
     });
   });
   action.addEventListener('change', render);
+  const vehicleTypeControl = form.querySelector('.endorsement-fields[data-category="vehicle"][data-action="add"] [name="vehicle_type"]');
+  if (vehicleTypeControl) vehicleTypeControl.addEventListener('change', updateVehicleAddFields);
   const endorsementStatusControl = form.querySelector('select[name="endorsement_status"]');
   if (endorsementStatusControl) {
     endorsementStatusControl.addEventListener('change', function () {
