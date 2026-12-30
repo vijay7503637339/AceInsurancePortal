@@ -136,7 +136,7 @@ if ($totalPages <= 7) {
   <aside class="sidebar">
     <a href="<?=e(appUrl('/agency/index.php'))?>">Dashboard</a>
     <a href="<?=e(appUrl('/agency/finance.php'))?>">Finance Billing Manage</a>
-    <a href="<?=e(appUrl('/agency/claims.php'))?>">Claims Management</a><a href="<?=e(appUrl('/agency/endorsements.php'))?>">Endorsements</a>
+    <a href="<?=e(appUrl('/agency/claims.php'))?>">Claims Management</a>
     <a href="<?=e(appUrl('/agency/crud.php?entity=insureds'))?>">Insureds</a>
     <a href="<?=e(appUrl('/agency/crud.php?entity=vehicles'))?>">Vehicles</a>
     <a href="<?=e(appUrl('/agency/crud.php?entity=policies'))?>">Policies</a>
@@ -144,6 +144,7 @@ if ($totalPages <= 7) {
     <a href="<?=e(appUrl('/agency/own-company.php'))?>">Own Company</a>
     <a href="<?=e(appUrl('/agency/staff.php'))?>">Staff Accounts</a>
     <a class="selected" href="<?=e(appUrl('/agency/audit-logs.php'))?>">Activity Logs</a>
+    <a href="<?=e(appUrl('/agency/endorsements.php'))?>">Endorsements</a>
   </aside>
   <main class="main audit-log-main">
     <div class="page-title">
