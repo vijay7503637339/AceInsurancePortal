@@ -292,6 +292,7 @@ if (
                     $vin = strtoupper(trim((string)($_POST['vehicle_vin'] ?? '')));
                     $unit = trim((string)($_POST['vehicle_unit_number'] ?? ''));
                     $vehicleType = trim((string)($_POST['vehicle_type'] ?? ''));
+                    if (!in_array($vehicleType, Crud::VEHICLE_TYPES, true)) throw new InvalidArgumentException('Select a valid vehicle type.');
                     $make = trim((string)($_POST['vehicle_make'] ?? ''));
                     $model = trim((string)($_POST['vehicle_model'] ?? ''));
                     $year = trim((string)($_POST['vehicle_model_year'] ?? ''));
@@ -349,7 +350,7 @@ if (
                     $q = $pdo->prepare('SELECT * FROM vehicles WHERE id = :id');
                     $q->execute(['id' => $subjectId]);
                     $after = $q->fetch();
-                    $summary = ($before ? 'Reactivated previously removed vehicle ' : 'Added vehicle ').$vin.' for the selected customer and policy.';
+                    $summary = ($before ? 'Reactivated previously removed ' : 'Added ').$vehicleType.' vehicle '.$vin.' for the selected customer and policy.';
                     $detail = ['vehicle_before' => $before, 'vehicle_after' => $after, 'record_action' => $before ? 'reactivated' : 'added'];
                 } elseif ($actionType === 'remove' || $actionType === 'value_update') {
                     $subjectId = filter_var($_POST['vehicle_id'] ?? null, FILTER_VALIDATE_INT);
@@ -1043,9 +1044,16 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
 
           <div class="endorsement-fields" data-category="vehicle" data-action="add" hidden>
             <h3>Add Vehicle</h3>
+            <label>Vehicle Type *
+              <select name="vehicle_type" data-required>
+                <option value="">Select vehicle type...</option>
+                <?php foreach(Crud::VEHICLE_TYPES as $vehicleTypeOption):?>
+                  <option value="<?=e($vehicleTypeOption)?>" <?=((string)($form['vehicle_type']??'')===$vehicleTypeOption)?'selected':''?>><?=e($vehicleTypeOption)?></option>
+                <?php endforeach;?>
+              </select>
+            </label>
             <label>VIN<input name="vehicle_vin" data-required maxlength="50" value="<?=e((string)($form['vehicle_vin']??''))?>"></label>
             <label>Unit Number<input name="vehicle_unit_number" maxlength="40" value="<?=e((string)($form['vehicle_unit_number']??''))?>"></label>
-            <label>Vehicle Type<input name="vehicle_type" maxlength="80" value="<?=e((string)($form['vehicle_type']??''))?>"></label>
             <label>Make<input name="vehicle_make" maxlength="80" value="<?=e((string)($form['vehicle_make']??''))?>"></label>
             <label>Model<input name="vehicle_model" maxlength="80" value="<?=e((string)($form['vehicle_model']??''))?>"></label>
             <label>Model Year<input type="number" name="vehicle_model_year" min="1900" max="2100" value="<?=e((string)($form['vehicle_model_year']??''))?>"></label>
@@ -1066,7 +1074,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
             <h3>Remove Vehicle</h3>
             <label>Select active vehicle
               <select name="vehicle_id" data-required><option value="">Select vehicle...</option>
-                <?php foreach($vehicles as $v):?><option value="<?=$v['id']?>" <?=((string)($form['vehicle_id']??'')===(string)$v['id'])?'selected':''?>><?=e(($v['unit_number']?'Unit '.$v['unit_number'].' · ':'').$v['vin'].' · '.trim(($v['model_year']?$v['model_year'].' ':'').($v['make']??'').' '.($v['model']??'')))?></option><?php endforeach;?>
+                <?php foreach($vehicles as $v):?><option value="<?=$v['id']?>" <?=((string)($form['vehicle_id']??'')===(string)$v['id'])?'selected':''?>><?=e(($v['vehicle_type']?:'Vehicle type not set').' · '.($v['unit_number']?'Unit '.$v['unit_number'].' · ':'').$v['vin'].' · '.trim(($v['model_year']?$v['model_year'].' ':'').($v['make']??'').' '.($v['model']??'')))?></option><?php endforeach;?>
               </select>
             </label>
             <p class="endorsement-help">The vehicle is marked inactive rather than physically deleted.</p>
@@ -1076,7 +1084,7 @@ $selectedPolicyId = (int)($selectedPolicy['id'] ?? 0);
             <h3>Update Vehicle Value</h3>
             <label>Select active vehicle
               <select name="vehicle_id" data-required><option value="">Select vehicle...</option>
-                <?php foreach($vehicles as $v):?><option value="<?=$v['id']?>" <?=((string)($form['vehicle_id']??'')===(string)$v['id'])?'selected':''?>><?=e(($v['unit_number']?'Unit '.$v['unit_number'].' · ':'').$v['vin'].' · Current '.$formatAmount($v['value_amount']))?></option><?php endforeach;?>
+                <?php foreach($vehicles as $v):?><option value="<?=$v['id']?>" <?=((string)($form['vehicle_id']??'')===(string)$v['id'])?'selected':''?>><?=e(($v['vehicle_type']?:'Vehicle type not set').' · '.($v['unit_number']?'Unit '.$v['unit_number'].' · ':'').$v['vin'].' · Current '.$formatAmount($v['value_amount']))?></option><?php endforeach;?>
               </select>
             </label>
             <label>New Vehicle Value ($)<input type="text" inputmode="decimal" data-amount-format data-required name="vehicle_new_value" value="<?=e((string)($form['vehicle_new_value']??''))?>"></label>
