@@ -3,6 +3,11 @@ declare(strict_types=1);
 namespace AcePortal;
 final class Crud {
  public const VEHICLE_TYPES = ['Truck','Trailer','Non-Owned Trailer','Trailer Interchange'];
+ public const VALUE_ONLY_VEHICLE_TYPES = ['Non-Owned Trailer','Trailer Interchange'];
+ public static function isValueOnlyVehicleType(string $type):bool {
+  $normalized=preg_replace('/[^a-z]/i','',strtolower(trim($type)))??'';
+  return in_array($normalized,['nonownedtrailer','trailerinterchange'],true);
+ }
  public const US_LICENSE_STATES = [
   'AL' => 'Alabama',
   'AK' => 'Alaska',
@@ -67,8 +72,11 @@ final class Crud {
  public static function find(string $key,int $id):?array { $e=self::entity($key); $q=\db()->prepare('SELECT * FROM `'.$e['table'].'` WHERE id=:id'); $q->execute(['id'=>$id]); return $q->fetch()?:null; }
  public static function save(string $key,array $input,?int $id,int $actorId):int {
   $e=self::entity($key); $data=[];
+  $isValueOnlyVehicle=$key==='vehicles'&&self::isValueOnlyVehicleType((string)($input['vehicle_type']??''));
   foreach($e['fields'] as $field=>$meta) {
    $v=$input[$field]??null; $v=is_string($v)?trim($v):$v; if($v==='')$v=null;
+   if($isValueOnlyVehicle&&in_array($field,['vin','unit_number','make','model','model_year'],true))$v=null;
+   if($isValueOnlyVehicle&&$field==='status')$v='active';
    if($key==='drivers'&&$field==='license_state'&&$v!==null) {
     $licenseState=trim((string)$v);
     $licenseStateCode=strtoupper($licenseState);
@@ -83,7 +91,9 @@ final class Crud {
     }
    }
    if($meta[1]==='decimal'&&$v!==null) { $rawAmount=(string)$v; if(!preg_match('/^\$?-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?$/',$rawAmount)) throw new \InvalidArgumentException($meta[0].' must be a valid amount.'); $v=str_replace([',', '$'], '', $rawAmount); }
-   if($meta[2]&&$v===null)throw new \InvalidArgumentException($meta[0].' is required.');
+   $isRequired=$meta[2]&&!($isValueOnlyVehicle&&in_array($field,['vin','make','model_year','status'],true));
+   if($isValueOnlyVehicle&&$field==='value_amount')$isRequired=true;
+   if($isRequired&&$v===null)throw new \InvalidArgumentException($meta[0].' is required.');
    if($meta[1]==='email'&&$v!==null&&!filter_var($v,FILTER_VALIDATE_EMAIL))throw new \InvalidArgumentException('Enter a valid email.');
    if(in_array($meta[1],['number','decimal'],true)&&$v!==null&&!is_numeric($v))throw new \InvalidArgumentException($meta[0].' must be numeric.');
    if(str_starts_with($meta[1],'select:')&&$v!==null&&!in_array((string)$v,explode(',',substr($meta[1],7)),true))throw new \InvalidArgumentException('Invalid '.$meta[0]);
@@ -91,7 +101,9 @@ final class Crud {
    $data[$field]=$v;
   }
   // Persist the selected coverage types independently on each vehicle and driver.
-  if(in_array($key,['vehicles','drivers'],true)&&array_key_exists('coverage_selections_present',$input)) {
+  if($isValueOnlyVehicle) {
+   $data['coverage_selections']=json_encode([],JSON_THROW_ON_ERROR);
+  } elseif(in_array($key,['vehicles','drivers'],true)&&array_key_exists('coverage_selections_present',$input)) {
    $validatedSelections=CoverageSelection::validate($input['coverage_selections']??[]);
    $data['coverage_selections']=json_encode($validatedSelections,JSON_THROW_ON_ERROR);
   }
