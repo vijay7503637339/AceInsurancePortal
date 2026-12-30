@@ -534,7 +534,7 @@ $formUrl=$listUrl.'&action='.$action.($id!==null?'&id='.(int)$id:'');
 $formatUsDate=static function($value):string{
  $value=trim((string)($value??''));
  if($value==='')return '—';
- $date=\\DateTimeImmutable::createFromFormat('!Y-m-d',substr($value,0,10));
+ $date=\DateTimeImmutable::createFromFormat('!Y-m-d',substr($value,0,10));
  return $date&&$date->format('Y-m-d')===substr($value,0,10)?$date->format('m/d/Y'):$value;
 };
 $listUrl='/agency/crud.php?entity='.urlencode($key);
