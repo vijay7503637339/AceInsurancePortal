@@ -189,10 +189,11 @@ $staffRows = db()->query(
     <a href="<?=e(appUrl('/agency/crud.php?entity=vehicles'))?>">Vehicles</a>
     <a href="<?=e(appUrl('/agency/crud.php?entity=policies'))?>">Policies</a>
     <a href="<?=e(appUrl('/agency/crud.php?entity=drivers'))?>">Drivers</a>
+    <a href="<?=e(appUrl('/agency/endorsements.php'))?>">Endorsements</a>
     <a href="<?=e(appUrl('/agency/own-company.php'))?>">Own Company</a>
     <a class="selected" href="<?=e(appUrl('/agency/staff.php'))?>">Staff Accounts</a>
     <a href="<?=e(appUrl('/agency/audit-logs.php'))?>">Activity Logs</a>
-    <a href="<?=e(appUrl('/agency/endorsements.php'))?>">Endorsements</a>
+    
   </aside>
   <main class="main staff-main">
     <div class="page-title">
